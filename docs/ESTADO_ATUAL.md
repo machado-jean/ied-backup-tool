@@ -73,8 +73,9 @@ A **v1.19.0** foi publicada em 16 de dezembro de 2026 pelo publicador
 controlado: commit `69a5ee9`, tag `v1.19.0`, CI de `master` e da tag aprovados.
 O GitHub Release contém `IED_Backup_Manager.exe` (SHA256 `97f16e6c…c218`),
 `IED_Backup_Manager_Diagnostics_Tool.zip` (SHA256 `1e39b1df…fcfa`) e
-`SHA256SUMS.txt`, com hashes iguais aos do build local. O teste da atualização
-a partir da v1.18.2 ainda não foi registrado.
+`SHA256SUMS.txt`, com hashes iguais aos do build local. O mantenedor testou a
+atualização a partir da v1.18.2: o aviso de nova versão e o download da v1.19.0
+funcionaram.
 
 ## Próxima prioridade conhecida
 

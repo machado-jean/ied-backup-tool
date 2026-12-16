@@ -48,8 +48,8 @@ marker.
 commit `69a5ee9`, tag `v1.19.0`, with `master` and tag CI passing. The GitHub
 Release contains `IED_Backup_Manager.exe` (SHA256 `97f16e6c…c218`),
 `IED_Backup_Manager_Diagnostics_Tool.zip` (SHA256 `1e39b1df…fcfa`), and
-`SHA256SUMS.txt`, matching the local build hashes. The update test from v1.18.2
-has not been recorded yet.
+`SHA256SUMS.txt`, matching the local build hashes. The maintainer tested the
+update from v1.18.2: the new-version notice and the v1.19.0 download worked.
 
 Restart by checking the worktree, reading `AGENTS.md`, the roadmap and relevant
 ADRs, then running Ruff and Pytest. Code signing remains paused; operational
