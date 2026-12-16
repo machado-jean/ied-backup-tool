@@ -95,7 +95,9 @@ DEV_SE-AAA_20260622_1350.dz5
 4. Select the stage.
 5. Check the batch preview.
 6. Click `Generate backups`.
-7. Wait for completion or cancel before the next file starts.
+7. Wait for completion or cancel before the next file starts. With
+   `Verify OneDrive sync` checked, the app also waits for the batch files in
+   `ATU` and `HIS` to sync.
 8. Use `HIS cleanup` when old historical backups should be reviewed.
 
 ## Interface Theme
@@ -164,6 +166,8 @@ Default rule:
 
 - Large files can take time to compress and copy.
 - OneDrive, SharePoint, or similar synced folders may delay or lock files.
+  When ATU or HIS is in one of them, the "Synced folder detected" warning
+  appears when you click **Generate backups**, not when you save the settings.
 - Files opened in engineering tools may be locked by Windows.
 - The project is always identified by the text before the first underscore.
 - Old ZIPs without `IEDS-BACKUP-INFO.txt` remain compatible, but do not provide

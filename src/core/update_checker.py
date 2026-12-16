@@ -85,14 +85,32 @@ def _native_tls_context() -> ssl.SSLContext:
     return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
 
-def _version_key(version: str) -> tuple[int, int, int]:
-    """Convert a version string to a comparable three-part tuple."""
+PRERELEASE_RANKS = {"alpha": 0, "beta": 1, "rc": 2}
+FINAL_RELEASE_RANK = len(PRERELEASE_RANKS)
 
-    parts = _normalize_version(version).split(".")
+
+def _version_key(version: str) -> tuple[int, int, int, int, int]:
+    """Convert a version string to a comparable tuple.
+
+    Pre-releases sort alpha < beta < rc < final for the same numbers, so a
+    `1.19.0-alpha.1` user is still notified when `1.19.0-beta.1` or the final
+    `1.19.0` is published.
+    """
+
+    core, separator, prerelease = _normalize_version(version).partition("-")
+    parts = core.split(".")
     numbers: list[int] = []
     for part in parts[:3]:
         digits = "".join(char for char in part if char.isdigit())
         numbers.append(int(digits) if digits else 0)
     while len(numbers) < 3:
         numbers.append(0)
-    return tuple(numbers[:3])
+    if not separator:
+        return (*numbers[:3], FINAL_RELEASE_RANK, 0)
+    label = "".join(char for char in prerelease if char.isalpha()).lower()
+    prerelease_digits = "".join(char for char in prerelease if char.isdigit())
+    return (
+        *numbers[:3],
+        PRERELEASE_RANKS.get(label, 0),
+        int(prerelease_digits) if prerelease_digits else 0,
+    )

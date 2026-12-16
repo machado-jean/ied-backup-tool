@@ -15,6 +15,7 @@ from src.core.backup_service import (
     execute_backup_plan,
     fix_atu_duplicate_backups,
 )
+from src.core.onedrive_sync import FileSnapshot, files_changed_since, snapshot_files
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class BackupExecutionWorker(QObject):
     """Execute backup plans outside the GUI thread."""
 
     progress = Signal(object)
+    touched_files = Signal(object)
     finished = Signal(object, object, bool)
     failed = Signal(str)
 
@@ -45,8 +47,10 @@ class BackupExecutionWorker(QObject):
         atu_path: Path,
         his_path: Path,
         fix_duplicates: bool,
+        track_touched_files: bool = False,
     ) -> None:
         super().__init__()
+        self.track_touched_files = track_touched_files
         self.plans = list(plans)
         self.atu_duplicate_plans = list(atu_duplicate_plans)
         self.atu_path = atu_path
@@ -66,6 +70,9 @@ class BackupExecutionWorker(QObject):
 
         duplicate_results: list[AtuDuplicatePlan] = []
         results: list[BackupResult] = []
+        before = (
+            snapshot_files((self.atu_path, self.his_path)) if self.track_touched_files else {}
+        )
         try:
             if self.fix_duplicates and not self._cancel_requested:
                 duplicate_results = fix_atu_duplicate_backups(
@@ -82,6 +89,7 @@ class BackupExecutionWorker(QObject):
             total = len(self.plans)
             for index, plan in enumerate(self.plans, start=1):
                 if self._cancel_requested:
+                    self._emit_touched_files(before)
                     self.finished.emit(duplicate_results, results, True)
                     return
 
@@ -112,11 +120,19 @@ class BackupExecutionWorker(QObject):
                     )
                 )
 
+            self._emit_touched_files(before)
             self.finished.emit(duplicate_results, results, self._cancel_requested)
         except BackupCanceledError:
+            self._emit_touched_files(before)
             self.finished.emit(duplicate_results, results, True)
         except Exception as exc:
             self.failed.emit(str(exc))
+
+    def _emit_touched_files(self, before: FileSnapshot) -> None:
+        """Report ATU/HIS files created or replaced by this batch, before `finished`."""
+
+        if self.track_touched_files:
+            self.touched_files.emit(files_changed_since(before, (self.atu_path, self.his_path)))
 
     def _is_cancel_requested(self) -> bool:
         """Return whether the GUI requested cancellation."""

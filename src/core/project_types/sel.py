@@ -39,7 +39,7 @@ class SelProjectType(BaseProjectType):
         """Return a filename-safe SEL software prefix.
 
         QuickSet is mandatory for automatic detection. Architect is optional and
-        is included when a same-stem `.scd` or `.selaprj` file exposes its toolID.
+        is included when a companion `.scd` or `.selaprj` file exposes its toolID.
         """
 
         text = _read_text_lossy(project_file)
@@ -59,14 +59,59 @@ class SelProjectType(BaseProjectType):
         return "-".join(parts)
 
     def get_related_files(self, project_file: Path) -> list[Path]:
-        """Include the `.rdb` plus same-stem Architect files when present."""
+        """Include the `.rdb` plus its Architect companion files when present.
+
+        A same-stem companion always belongs to its `.rdb`. Otherwise the text
+        after the first underscore is only a user comment, so a companion with
+        the same project identifier joins the newest `.rdb` of that project.
+        """
 
         related = [project_file]
         for extension in COMPANION_EXTENSIONS:
-            companion = project_file.with_suffix(extension)
-            if companion.exists() and companion.is_file():
+            companion = self._find_companion(project_file, extension)
+            if companion is not None:
                 related.append(companion)
         return related
+
+    def _find_companion(self, project_file: Path, extension: str) -> Path | None:
+        """Return the companion with `extension` that belongs to `project_file`."""
+
+        same_stem = project_file.with_suffix(extension)
+        if same_stem.is_file():
+            return same_stem
+
+        project_id = _project_id_or_none(project_file.name)
+        if project_id is None:
+            return None
+
+        folder_files = [path for path in project_file.parent.iterdir() if path.is_file()]
+        project_rdbs = [
+            path
+            for path in folder_files
+            if path.suffix.lower() in self.extensions
+            and _project_id_or_none(path.name) == project_id
+        ]
+        newest_rdb = max(
+            project_rdbs,
+            key=lambda path: (path.stat().st_mtime, path.name),
+            default=project_file,
+        )
+        if newest_rdb.name.lower() != project_file.name.lower():
+            return None
+
+        rdb_stems = {path.stem.lower() for path in project_rdbs}
+        candidates = [
+            path
+            for path in folder_files
+            if path.suffix.lower() == extension
+            and path.stem.lower() not in rdb_stems
+            and _project_id_or_none(path.name) == project_id
+        ]
+        return max(
+            candidates,
+            key=lambda path: (path.stat().st_mtime, path.name),
+            default=None,
+        )
 
     def _get_architect_version(self, project_file: Path) -> str | None:
         """Read optional Architect companion files and return the latest match."""
@@ -75,6 +120,15 @@ class SelProjectType(BaseProjectType):
             version = _last_match(ARCHITECT_VERSION_RE, _read_text_lossy(companion))
             if version:
                 return version
+        return None
+
+
+def _project_id_or_none(filename: str) -> str | None:
+    """Return the project identifier, or None for names without one."""
+
+    try:
+        return get_project_id(filename)
+    except ValueError:
         return None
 
 

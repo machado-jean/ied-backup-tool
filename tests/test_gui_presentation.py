@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -9,13 +10,14 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMessageBox, QTableWidget
 
 import src.gui.theme as gui_theme
-from src.config.config_manager import AppConfig, HistoryCleanupConfig, save_config
+from src.config.config_manager import AppConfig, HistoryCleanupConfig, load_config, save_config
 from src.core.app_logging import PreviousSessionIncident
 from src.core.backup_models import BackupPlan, BackupStatus, BackupSummary
 from src.core.update_checker import UpdateCheckResult
 from src.gui import main_window as main_window_module
 from src.gui.app import parse_args
 from src.gui.backup_confirmation import execution_confirmation_message, integrity_conflict_details
+from src.gui.backup_worker import BackupProgressEvent
 from src.gui.execution_summary_dialog import _summary_rows
 from src.gui.history_cleanup_window import HistoryCleanupWindow
 from src.gui.main_window import MainWindow
@@ -269,6 +271,124 @@ def test_cross_software_choice_keep_preserves_both_backups(
     assert window._resolve_software_choices() is True
     assert window.current_plans[0].status == BackupStatus.STORED
     assert window.current_plans[0].additional_current_backups == ()
+
+
+def test_onedrive_sync_checkbox_persists_choice_across_other_config_changes(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    app = QApplication.instance() or QApplication([])
+    _ = app
+    monkeypatch.setattr(MainWindow, "refresh_preview", lambda self: None)
+    monkeypatch.setattr(MainWindow, "schedule_update_check", lambda self: None)
+    save_config(
+        tmp_path / "config.json",
+        AppConfig(
+            collaborator="COLABORADOR EXEMPLO",
+            atu_path=tmp_path / "ATU",
+            his_path=tmp_path / "HIS",
+        ),
+    )
+    window = MainWindow(project_dir=tmp_path, auto_startup_dialogs=False)
+
+    assert window.onedrive_sync_checkbox.isChecked()
+
+    window.onedrive_sync_checkbox.setChecked(False)
+    window.toggle_language()
+
+    assert load_config(tmp_path / "config.json").verify_onedrive_sync is False
+    reopened = MainWindow(project_dir=tmp_path, auto_startup_dialogs=False)
+    assert not reopened.onedrive_sync_checkbox.isChecked()
+
+
+def test_onedrive_sync_option_is_available_only_inside_onedrive(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    app = QApplication.instance() or QApplication([])
+    _ = app
+    monkeypatch.setattr(MainWindow, "refresh_preview", lambda self: None)
+    monkeypatch.setattr(MainWindow, "schedule_update_check", lambda self: None)
+    save_config(
+        tmp_path / "config.json",
+        AppConfig(
+            collaborator="COLABORADOR EXEMPLO",
+            atu_path=tmp_path / "OneDrive" / "ATU",
+            his_path=tmp_path / "Local" / "HIS",
+        ),
+    )
+    monkeypatch.setattr(
+        main_window_module,
+        "is_in_onedrive",
+        lambda folder: "OneDrive" in folder.parts,
+    )
+
+    window = MainWindow(project_dir=tmp_path, auto_startup_dialogs=False)
+    window._prepare_onedrive_verification()
+
+    assert window.onedrive_sync_checkbox.isChecked()
+    assert not window.onedrive_sync_checkbox.isEnabled()
+    assert "HIS" in window.onedrive_sync_checkbox.toolTip()
+    assert window.verify_sync_for_batch is False
+
+    window.config = replace(window.config, his_path=tmp_path / "OneDrive" / "HIS")
+    window._prepare_onedrive_verification()
+
+    assert window.onedrive_sync_checkbox.isEnabled()
+    assert window.verify_sync_for_batch is True
+
+
+class _DialogClosedDuringSetValue:
+    """Progress dialog whose setValue runs the pending "finished" handler, like Qt does."""
+
+    def __init__(self, window: MainWindow) -> None:
+        self.window = window
+        self.labels: list[str] = []
+        self.values: list[int] = []
+
+    def setMaximum(self, value: int) -> None:  # noqa: N802 - mirrors the Qt API
+        _ = value
+
+    def setLabelText(self, text: str) -> None:  # noqa: N802 - mirrors the Qt API
+        self.labels.append(text)
+
+    def setValue(self, value: int) -> None:  # noqa: N802 - mirrors the Qt API
+        self.values.append(value)
+        self.window.progress_dialog = None
+
+
+def test_progress_handlers_survive_dialog_closing_during_set_value(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    app = QApplication.instance() or QApplication([])
+    _ = app
+    monkeypatch.setattr(MainWindow, "refresh_preview", lambda self: None)
+    monkeypatch.setattr(MainWindow, "schedule_update_check", lambda self: None)
+    window = MainWindow(project_dir=tmp_path, auto_startup_dialogs=False)
+
+    sync_dialog = _DialogClosedDuringSetValue(window)
+    window.progress_dialog = sync_dialog
+    window._on_sync_progress(1, 2)
+
+    assert sync_dialog.values == [1]
+    assert "1" in sync_dialog.labels[0]
+
+    backup_dialog = _DialogClosedDuringSetValue(window)
+    window.progress_dialog = backup_dialog
+    window._on_backup_progress(
+        BackupProgressEvent(
+            index=1,
+            total=1,
+            file_text="SE-EXEMPLO.rdb",
+            phase="zip",
+            current_bytes=5,
+            total_bytes=10,
+        )
+    )
+
+    assert backup_dialog.values == [500]
+    assert window.progress_dialog is None
 
 
 def test_cross_software_choice_replace_marks_existing_for_history(

@@ -28,6 +28,9 @@ def show_execution_summary_dialog(
     canceled_message: str | None = None,
     cleanup_message: str | None = None,
     cleanup_action=None,
+    sync_message: str | None = None,
+    sync_pending: bool = False,
+    open_atu_action=None,
 ) -> None:
     """Show a compact summary that hides zero-value operational counters."""
 
@@ -57,12 +60,25 @@ def show_execution_summary_dialog(
         cleanup.setStyleSheet(f"font-weight: 600; color: {alert_color(theme)};")
         layout.addWidget(cleanup)
 
+    if sync_message:
+        layout.addWidget(_separator())
+        sync = QLabel(sync_message)
+        sync.setWordWrap(True)
+        if sync_pending:
+            sync.setStyleSheet(f"font-weight: 600; color: {alert_color(theme)};")
+        layout.addWidget(sync)
+
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
     if cleanup_message and cleanup_action:
         cleanup_button = QPushButton(ui_text("history_cleanup", language))
         buttons.addButton(cleanup_button, QDialogButtonBox.ButtonRole.ActionRole)
         cleanup_button.clicked.connect(dialog.accept)
         cleanup_button.clicked.connect(cleanup_action)
+    if sync_pending and open_atu_action:
+        # Keep the dialog open so the pending list stays visible beside the folder.
+        open_atu_button = QPushButton(ui_text("open_atu", language))
+        buttons.addButton(open_atu_button, QDialogButtonBox.ButtonRole.ActionRole)
+        open_atu_button.clicked.connect(open_atu_action)
     buttons.accepted.connect(dialog.accept)
     layout.addWidget(buttons)
     dialog.exec()

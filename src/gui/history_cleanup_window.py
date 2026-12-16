@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -223,15 +224,8 @@ class HistoryCleanupWindow(QDialog):
         cleanup = HistoryCleanupConfig(retention_days=self.retention_input.value())
         if cleanup == self.config.history_cleanup:
             return
-        self.config = AppConfig(
-            collaborator=self.config.collaborator,
-            atu_path=self.config.atu_path,
-            his_path=self.config.his_path,
-            language=self.config.language,
-            theme=self.config.theme,
-            project_types=self.config.project_types,
-            software_versions=self.config.software_versions,
-            show_startup_instructions=self.config.show_startup_instructions,
+        self.config = replace(
+            self.config,
             history_cleanup=cleanup,
         )
         save_config(self.config_path, self.config)

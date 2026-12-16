@@ -51,6 +51,7 @@ from src.core.backup_service import (
 from src.core.history_cleanup import plan_history_cleanup
 from src.core.i18n import DEFAULT_LANGUAGE, message_label, status_label, ui_text
 from src.core.naming import BackupStage, normalize_stage
+from src.core.onedrive_sync import DEFAULT_START_TIMEOUT_SECONDS, SyncWaitResult, is_in_onedrive
 from src.core.project_types.base import ProjectType, ProjectVersionRequiredError
 from src.core.project_types.registry import PROJECT_TYPES, get_project_type
 from src.core.storage import (
@@ -76,6 +77,7 @@ from src.gui.execution_summary_dialog import show_execution_summary_dialog
 from src.gui.history_cleanup_window import HistoryCleanupWindow
 from src.gui.language_button import configure_language_button
 from src.gui.message_box import ask_software_choice, question_yes_no
+from src.gui.onedrive_sync_worker import OneDriveSyncWorker
 from src.gui.preview_table import populate_preview_table, source_files_text
 from src.gui.preview_worker import PreviewWorker
 from src.gui.resources import app_icon_path, help_document_url, language_flag_path, repository_url
@@ -96,6 +98,7 @@ from src.gui.update_worker import UpdateCheckWorker
 from src.version import APP_DISPLAY_NAME
 
 MANUAL_STAGE_DATA = "__manual_stage__"
+MAX_PENDING_FILES_LISTED = 10
 PREVIEW_REFRESH_DELAY_MS = 250
 
 
@@ -124,6 +127,13 @@ class MainWindow(QMainWindow):
         self.pending_show_startup_instructions: bool | None = None
         self.backup_thread: QThread | None = None
         self.backup_worker: BackupExecutionWorker | None = None
+        self.sync_thread: QThread | None = None
+        self.sync_worker: OneDriveSyncWorker | None = None
+        self.verify_sync_for_batch = False
+        self.batch_touched_files: tuple[Path, ...] = ()
+        self.batch_outcome: (
+            tuple[list[AtuDuplicatePlan], list[BackupResult], str, bool] | None
+        ) = None
         self.preview_thread: QThread | None = None
         self.preview_worker: PreviewWorker | None = None
         self.preview_refresh_pending = False
@@ -367,6 +377,14 @@ class MainWindow(QMainWindow):
         self.latest_only_checkbox.stateChanged.connect(self.refresh_preview)
         self.mode_label = QLabel()
         form.addRow(self.mode_label, self.latest_only_checkbox)
+
+        self.onedrive_sync_checkbox = QCheckBox()
+        self.onedrive_sync_checkbox.setChecked(
+            self.config.verify_onedrive_sync if self.config else True
+        )
+        self.onedrive_sync_checkbox.toggled.connect(self.on_onedrive_sync_toggled)
+        self.onedrive_label = QLabel()
+        form.addRow(self.onedrive_label, self.onedrive_sync_checkbox)
         layout.addLayout(form)
 
         self.generate_button = QPushButton()
@@ -492,16 +510,9 @@ class MainWindow(QMainWindow):
             return
 
         if self.config:
-            self.config = AppConfig(
-                collaborator=self.config.collaborator,
-                atu_path=self.config.atu_path,
-                his_path=self.config.his_path,
-                language=self.config.language,
-                theme=self.config.theme,
-                project_types=self.config.project_types,
-                software_versions=self.config.software_versions,
+            self.config = replace(
+                self.config,
                 show_startup_instructions=False,
-                history_cleanup=self.config.history_cleanup,
             )
             save_config(self.config_path, self.config)
         else:
@@ -516,16 +527,9 @@ class MainWindow(QMainWindow):
         self.language = language
         self._set_language_button_icon(self.language_button)
         if self.config:
-            self.config = AppConfig(
-                collaborator=self.config.collaborator,
-                atu_path=self.config.atu_path,
-                his_path=self.config.his_path,
+            self.config = replace(
+                self.config,
                 language=self.language,
-                theme=self.config.theme,
-                project_types=self.config.project_types,
-                software_versions=self.config.software_versions,
-                show_startup_instructions=self.config.show_startup_instructions,
-                history_cleanup=self.config.history_cleanup,
             )
             save_config(self.config_path, self.config)
         self.retranslate_ui()
@@ -673,19 +677,14 @@ class MainWindow(QMainWindow):
         )
         self.config = config
         if self.pending_show_startup_instructions is not None:
-            self.config = AppConfig(
-                collaborator=config.collaborator,
-                atu_path=config.atu_path,
-                his_path=config.his_path,
-                language=config.language,
-                theme=config.theme,
-                project_types=config.project_types,
-                software_versions=config.software_versions,
+            self.config = replace(
+                config,
                 show_startup_instructions=self.pending_show_startup_instructions,
-                history_cleanup=config.history_cleanup,
             )
             save_config(self.config_path, self.config)
             self.pending_show_startup_instructions = None
+        # On first run the checkbox may have been changed before config.json existed.
+        self.on_onedrive_sync_toggled(self.onedrive_sync_checkbox.isChecked())
         self.language = config.language
         self.theme_preference = config.theme
         self._set_language_button_icon(self.language_button)
@@ -878,6 +877,7 @@ class MainWindow(QMainWindow):
             language=self.language,
         ):
             return
+        self._prepare_onedrive_verification()
 
         if not self.current_plans:
             self.refresh_preview()
@@ -932,6 +932,44 @@ class MainWindow(QMainWindow):
             return
 
         self._start_backup_worker(fix_duplicates)
+
+    def _prepare_onedrive_verification(self) -> None:
+        """Decide whether this batch waits for OneDrive, rechecking the folders now."""
+
+        self.verify_sync_for_batch = (
+            self._update_onedrive_availability() and self.onedrive_sync_checkbox.isChecked()
+        )
+
+    def _onedrive_outside_folders(self) -> list[Path]:
+        """Return the ATU/HIS folders that are not inside OneDrive."""
+
+        if not self.config:
+            return []
+        return [
+            folder
+            for folder in (self.config.atu_path, self.config.his_path)
+            if not is_in_onedrive(folder)
+        ]
+
+    def _update_onedrive_availability(self) -> bool:
+        """Enable the OneDrive option only when ATU and HIS are inside OneDrive.
+
+        The saved choice is kept while the option is unavailable.
+        """
+
+        outside = self._onedrive_outside_folders() if self.config else None
+        available = outside == []
+        self.onedrive_sync_checkbox.setEnabled(available)
+        if available:
+            tooltip = ui_text("onedrive_verify_sync_tooltip", self.language)
+        elif outside:
+            tooltip = ui_text("onedrive_unavailable_tooltip", self.language).format(
+                folders=", ".join(str(folder) for folder in outside)
+            )
+        else:
+            tooltip = ui_text("settings_required", self.language)
+        self.onedrive_sync_checkbox.setToolTip(tooltip)
+        return available
 
     def _resolve_software_choices(self) -> bool:
         """Resolve every cross-software decision before starting execution."""
@@ -1032,10 +1070,13 @@ class MainWindow(QMainWindow):
             atu_path=self.config.atu_path,
             his_path=self.config.his_path,
             fix_duplicates=fix_duplicates,
+            track_touched_files=self.verify_sync_for_batch,
         )
+        self.batch_touched_files = ()
         self.backup_worker.moveToThread(self.backup_thread)
         self.backup_thread.started.connect(self.backup_worker.run)
         self.backup_worker.progress.connect(self._on_backup_progress)
+        self.backup_worker.touched_files.connect(self._on_batch_touched_files)
         self.backup_worker.finished.connect(self._on_backup_finished)
         self.backup_worker.failed.connect(self._on_backup_failed)
         self.backup_worker.finished.connect(self.backup_worker.deleteLater)
@@ -1060,7 +1101,10 @@ class MainWindow(QMainWindow):
     def _on_backup_progress(self, event: BackupProgressEvent) -> None:
         """Update the progress dialog from a worker progress event."""
 
-        if not self.progress_dialog:
+        # setValue on a modal QProgressDialog processes pending events, which can
+        # deliver "finished" and close the dialog while this handler still runs.
+        dialog = self.progress_dialog
+        if not dialog:
             return
 
         percent = (
@@ -1068,7 +1112,6 @@ class MainWindow(QMainWindow):
             if event.total_bytes <= 0
             else min(100, int(event.current_bytes * 100 / event.total_bytes))
         )
-        self.progress_dialog.setValue(percent * 10)
         if event.is_duplicate_fix:
             text = ui_text("progress_fixing_atu_detail", self.language).format(
                 phase=ui_text(f"progress_phase_{event.phase}", self.language),
@@ -1084,7 +1127,8 @@ class MainWindow(QMainWindow):
             )
         if self.cancel_requested:
             text = f"{text}\n\n{ui_text('progress_cancel_pending', self.language)}"
-        self.progress_dialog.setLabelText(text)
+        dialog.setLabelText(text)
+        dialog.setValue(percent * 10)
 
     def _on_backup_finished(
         self,
@@ -1101,20 +1145,44 @@ class MainWindow(QMainWindow):
             canceled,
         )
         self._close_progress_dialog(ui_text("progress_finished", self.language))
-        self.generate_button.setEnabled(True)
         self._write_execution_log(duplicate_results, results)
-        summary = summarize_results([*results, *duplicate_results])
         cleanup_message = ""
         if not canceled:
             cleanup_message = self._handle_history_cleanup_after_backup()
+        if self.verify_sync_for_batch and self.batch_touched_files:
+            # Canceled batches may still have published some files; verify those too.
+            self.batch_outcome = (duplicate_results, results, cleanup_message, canceled)
+            self._start_sync_worker(timeout_seconds=DEFAULT_START_TIMEOUT_SECONDS)
+            return
+        self.generate_button.setEnabled(True)
+        self._show_backup_summary(duplicate_results, results, canceled, cleanup_message)
+
+    def _show_backup_summary(
+        self,
+        duplicate_results: list[AtuDuplicatePlan],
+        results: list[BackupResult],
+        canceled: bool,
+        cleanup_message: str,
+        sync_result: SyncWaitResult | None = None,
+    ) -> None:
+        """Show the final batch summary, including the OneDrive outcome if verified."""
+
+        summary = summarize_results([*results, *duplicate_results])
+        sync_pending = sync_result is not None and not sync_result.complete
         if canceled:
             title = ui_text("backup_canceled_title", self.language)
             canceled_message = ui_text("backup_canceled_message", self.language).format(
                 completed=len(results) + len(duplicate_results)
             )
+        elif sync_pending:
+            title = ui_text("onedrive_pending_title", self.language)
+            canceled_message = None
         else:
             title = ui_text("backup_processed_title", self.language)
             canceled_message = None
+        sync_message = self._sync_result_message(sync_result)
+        if sync_message:
+            self.log_output.appendPlainText(sync_message)
         show_execution_summary_dialog(
             self,
             title=title,
@@ -1124,8 +1192,137 @@ class MainWindow(QMainWindow):
             canceled_message=canceled_message,
             cleanup_message=cleanup_message,
             cleanup_action=self.open_history_cleanup if cleanup_message else None,
+            sync_message=sync_message,
+            sync_pending=sync_pending,
+            open_atu_action=lambda: self.open_folder(
+                self.config.atu_path if self.config else None,
+                "atu_folder",
+            ),
         )
         self.refresh_preview()
+
+    def _on_batch_touched_files(self, paths: tuple[Path, ...]) -> None:
+        """Keep the ATU/HIS files written by the running batch for the sync check."""
+
+        self.batch_touched_files = tuple(paths)
+
+    def _start_sync_worker(self, *, timeout_seconds: float | None) -> None:
+        """Wait for OneDrive in a worker thread while showing a cancelable dialog."""
+
+        total = len(self.batch_touched_files)
+        self.progress_dialog = QProgressDialog(
+            ui_text("onedrive_waiting_progress", self.language).format(synced=0, total=total),
+            ui_text("onedrive_stop_waiting", self.language),
+            0,
+            max(total, 1),
+            self,
+        )
+        self.progress_dialog.setWindowTitle(ui_text("onedrive_waiting_title", self.language))
+        self.progress_dialog.setWindowModality(Qt.WindowModality.ApplicationModal)
+        self.progress_dialog.setMinimumDuration(0)
+        self.progress_dialog.setAutoClose(False)
+        self.progress_dialog.setAutoReset(False)
+        self.progress_dialog.setValue(0)
+
+        self.sync_thread = QThread(self)
+        self.sync_worker = OneDriveSyncWorker(
+            paths=self.batch_touched_files,
+            timeout_seconds=timeout_seconds,
+        )
+        self.progress_dialog.canceled.connect(self._request_sync_cancel)
+        self.sync_worker.moveToThread(self.sync_thread)
+        self.sync_thread.started.connect(self.sync_worker.run)
+        self.sync_worker.progress.connect(self._on_sync_progress)
+        self.sync_worker.finished.connect(self._on_sync_finished)
+        self.sync_worker.finished.connect(self.sync_worker.deleteLater)
+        self.sync_worker.finished.connect(self.sync_thread.quit)
+        self.sync_thread.finished.connect(self.sync_thread.deleteLater)
+        self.sync_thread.finished.connect(self._clear_sync_worker)
+        self.sync_thread.start()
+
+    def _request_sync_cancel(self) -> None:
+        """Stop waiting for OneDrive; called directly because the worker thread is busy."""
+
+        if self.sync_worker:
+            self.sync_worker.request_cancel()
+        if self.progress_dialog:
+            self.progress_dialog.setCancelButton(None)
+            self.progress_dialog.setLabelText(ui_text("progress_cancel_requested", self.language))
+            self.progress_dialog.show()
+
+    def _on_sync_progress(self, synced: int, total: int) -> None:
+        """Show how many batch files OneDrive has already synced."""
+
+        # setValue may process pending events and close the dialog (see backup progress).
+        dialog = self.progress_dialog
+        if not dialog:
+            return
+        dialog.setMaximum(max(total, 1))
+        dialog.setLabelText(
+            ui_text("onedrive_waiting_progress", self.language).format(synced=synced, total=total)
+        )
+        dialog.setValue(synced)
+
+    def _on_sync_finished(self, result: SyncWaitResult) -> None:
+        """Ask to keep waiting after the first minute, or show the final summary."""
+
+        self._close_progress_dialog("")
+        self.logger.info(
+            "OneDrive sync wait finished: synced=%s, pending=%s, timed_out=%s, canceled=%s",
+            len(result.synced),
+            len(result.pending),
+            result.timed_out,
+            result.canceled,
+        )
+        if result.timed_out:
+            answer = question_yes_no(
+                self,
+                title=ui_text("onedrive_slow_title", self.language),
+                text=ui_text("onedrive_slow_message", self.language).format(
+                    count=len(result.pending),
+                    files=_pending_files_text(result.pending),
+                ),
+                language=self.language,
+                default_button=QMessageBox.StandardButton.Yes,
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                self.batch_touched_files = result.pending
+                self._start_sync_worker(timeout_seconds=None)
+                return
+        self.generate_button.setEnabled(True)
+        if self.batch_outcome is None:
+            return
+        duplicate_results, results, cleanup_message, canceled = self.batch_outcome
+        self.batch_outcome = None
+        self._show_backup_summary(
+            duplicate_results,
+            results,
+            canceled,
+            cleanup_message,
+            sync_result=result,
+        )
+
+    def _sync_result_message(self, result: SyncWaitResult | None) -> str:
+        """Describe the OneDrive outcome for the log and the summary dialog."""
+
+        if result is None:
+            return ""
+        if result.error:
+            return ui_text("onedrive_error_message", self.language).format(error=result.error)
+        if result.complete:
+            return ui_text("onedrive_synced_message", self.language).format(
+                count=len(result.synced)
+            )
+        return ui_text("onedrive_pending_message", self.language).format(
+            count=len(result.pending),
+            files=_pending_files_text(result.pending),
+        )
+
+    def _clear_sync_worker(self) -> None:
+        """Forget the finished OneDrive worker and thread."""
+
+        self.sync_worker = None
+        self.sync_thread = None
 
     def _handle_history_cleanup_after_backup(self) -> str:
         """Report cleanup candidates after backup without deleting files."""
@@ -1281,23 +1478,24 @@ class MainWindow(QMainWindow):
         self._load_manual_software_version(self._manual_version_project_type())
         self.refresh_preview()
 
+    def on_onedrive_sync_toggled(self, checked: bool) -> None:
+        """Persist the OneDrive sync verification choice in config.json."""
+
+        if not self.config or self.config.verify_onedrive_sync == checked:
+            return
+        self.config = replace(self.config, verify_onedrive_sync=checked)
+        save_config(self.config_path, self.config)
+
     def _save_selected_project_types(self) -> None:
         """Store the current project type checkbox state in config.json."""
 
         if not self.config:
             return
-        self.config = AppConfig(
-            collaborator=self.config.collaborator,
-            atu_path=self.config.atu_path,
-            his_path=self.config.his_path,
-            language=self.config.language,
-            theme=self.config.theme,
+        self.config = replace(
+            self.config,
             project_types=tuple(
                 key for key, checkbox in self.type_checkboxes.items() if checkbox.isChecked()
             ),
-            software_versions=self.config.software_versions,
-            show_startup_instructions=self.config.show_startup_instructions,
-            history_cleanup=self.config.history_cleanup,
         )
         save_config(self.config_path, self.config)
 
@@ -1368,16 +1566,9 @@ class MainWindow(QMainWindow):
                 software_versions[project_type.key] = version
             else:
                 software_versions.pop(project_type.key, None)
-            self.config = AppConfig(
-                collaborator=self.config.collaborator,
-                atu_path=self.config.atu_path,
-                his_path=self.config.his_path,
-                language=self.config.language,
-                theme=self.config.theme,
-                project_types=self.config.project_types,
+            self.config = replace(
+                self.config,
                 software_versions=software_versions,
-                show_startup_instructions=self.config.show_startup_instructions,
-                history_cleanup=self.config.history_cleanup,
             )
             save_config(self.config_path, self.config)
         self.refresh_preview()
@@ -1411,16 +1602,9 @@ class MainWindow(QMainWindow):
         self.language = "en_US" if self.language == "pt_BR" else "pt_BR"
         self._set_language_button_icon(self.language_button)
         if self.config:
-            self.config = AppConfig(
-                collaborator=self.config.collaborator,
-                atu_path=self.config.atu_path,
-                his_path=self.config.his_path,
+            self.config = replace(
+                self.config,
                 language=self.language,
-                theme=self.config.theme,
-                project_types=self.config.project_types,
-                software_versions=self.config.software_versions,
-                show_startup_instructions=self.config.show_startup_instructions,
-                history_cleanup=self.config.history_cleanup,
             )
             save_config(self.config_path, self.config)
         self.retranslate_ui()
@@ -1443,16 +1627,9 @@ class MainWindow(QMainWindow):
         )
         set_theme_button_state(self.theme_button, self.current_theme)
         if self.config:
-            self.config = AppConfig(
-                collaborator=self.config.collaborator,
-                atu_path=self.config.atu_path,
-                his_path=self.config.his_path,
-                language=self.config.language,
+            self.config = replace(
+                self.config,
                 theme=self.theme_preference,
-                project_types=self.config.project_types,
-                software_versions=self.config.software_versions,
-                show_startup_instructions=self.config.show_startup_instructions,
-                history_cleanup=self.config.history_cleanup,
             )
             save_config(self.config_path, self.config)
         self.retranslate_ui()
@@ -1540,6 +1717,9 @@ class MainWindow(QMainWindow):
         for project_type in PROJECT_TYPES:
             self.type_checkboxes[project_type.key].setText(project_type.label)
         self.latest_only_checkbox.setText(ui_text("process_from_current", self.language))
+        self.onedrive_label.setText(ui_text("onedrive", self.language))
+        self.onedrive_sync_checkbox.setText(ui_text("onedrive_verify_sync", self.language))
+        self._update_onedrive_availability()
         self.generate_button.setText(ui_text("generate_backups", self.language))
         self.open_atu_button.setText(ui_text("open_atu", self.language))
         self.open_his_button.setText(ui_text("open_his", self.language))
@@ -1593,6 +1773,16 @@ class MainWindow(QMainWindow):
                 ui_text("storage_paths_invalid_title", self.language),
                 ui_text("storage_folder_open_failed", self.language).format(path=target),
             )
+
+
+def _pending_files_text(paths: tuple[Path, ...]) -> str:
+    """List pending files as folder/name, truncating long lists."""
+
+    lines = [f"- {path.parent.name}\\{path.name}" for path in paths[:MAX_PENDING_FILES_LISTED]]
+    remaining = len(paths) - MAX_PENDING_FILES_LISTED
+    if remaining > 0:
+        lines.append(f"(+{remaining})")
+    return "\n".join(lines)
 
 
 def _format_size(size_bytes: int) -> str:

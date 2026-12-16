@@ -109,7 +109,8 @@ Exemplo de `config.json`:
   "show_startup_instructions": true,
   "history_cleanup": {
     "retention_days": 30
-  }
+  },
+  "verify_onedrive_sync": true
 }
 ```
 
@@ -213,8 +214,11 @@ SE-ZZZ_20260622_1350.dp4v75  -> DIGSI4-V7.50
 
 O backup SEL sempre usa o arquivo `.rdb` gerado pelo QuickSet.
 
-Quando existir um arquivo Architect com o mesmo nome-base do `.rdb`, ele também
-será incluído no ZIP final:
+Quando existir um arquivo Architect do mesmo projeto (mesmo texto antes do
+primeiro `_`), ele também será incluído no ZIP final, mesmo que o comentário
+seja diferente ou não exista. Com vários `.rdb` do mesmo projeto, um Architect
+de mesmo nome-base fica com o seu `.rdb`, e os demais vão para o `.rdb` mais
+recente:
 
 ```text
 ESD-AAA.rdb      -> entra no ZIP
@@ -473,6 +477,31 @@ antigos que vieram antes do backup atual já existente em `ATU`.
 
 Use essa opção quando a pasta tiver muitos arquivos antigos e você quiser
 processar somente o backup atual e os arquivos mais novos.
+
+### Verificar sincronismo com OneDrive
+
+Quando `ATU` e `HIS` ficam dentro do OneDrive, a opção `Verificar sincronismo
+com OneDrive` evita encerrar o lote antes de a cópia chegar à nuvem. Ela vem
+marcada por padrão; se for desmarcada, a escolha fica salva no `config.json`.
+Se `ATU` ou `HIS` estiver fora do OneDrive, a opção fica desabilitada, e a dica
+da caixa mostra qual pasta está fora.
+
+Com a opção marcada:
+
+- o programa verifica somente os arquivos que o lote criou ou moveu em `ATU` e
+  `HIS`; a pasta dos projetos e os backups antigos não entram;
+- depois de gravar os backups, ele aguarda até esses arquivos ficarem
+  sincronizados (ícone verde no OneDrive);
+- se algum arquivo ainda não sincronizou após 1 minuto, o programa mostra quais
+  são e pergunta se deve continuar aguardando;
+- `Parar de aguardar` encerra só a espera: os backups já gravados são mantidos,
+  e o resumo avisa que o sincronismo ficou pendente, com o botão `Abrir ATU`
+  para conferir a pasta.
+
+A verificação é local e só de leitura: o programa consulta o estado que o
+OneDrive informa ao Windows, sem login e sem acessar a internet. Ela não
+diferencia um arquivo ainda na fila de upload de um arquivo bloqueado por erro
+do OneDrive; nos dois casos ele aparece como pendente.
 
 ## 13. Gerar backups
 

@@ -2,19 +2,19 @@
 
 [Português](ESTADO_ATUAL.md) | [English](CURRENT_STATE.en.md)
 
-Atualizado em: **12 de novembro de 2026**.
+Atualizado em: **16 de dezembro de 2026**.
 
 ## Produto vigente
 
 - aplicação: IED Backup Manager;
-- versão em `src/version.py`: **1.18.2**;
+- versão em `src/version.py`: **1.19.0**;
 - branch principal: `master`;
 - plataforma: Windows 10/11;
 - runtime de desenvolvimento/CI: Python 3.13;
 - GUI: PySide6;
 - distribuição: executável único `IED_Backup_Manager.exe` por PyInstaller.
 
-O README descreve v1.18.2 como a versão preparada localmente. O histórico dos marcos e
+O README descreve v1.19.0 como a versão atual. O histórico dos marcos e
 as funções implementadas estão em `PLANO_MELHORIAS.md` e nas releases do GitHub.
 
 ## Capacidades consolidadas
@@ -31,6 +31,7 @@ as funções implementadas estão em `PLANO_MELHORIAS.md` e nas releases do GitH
 - interface PT-BR/English e temas claro/escuro;
 - logs, detecção de encerramento inesperado e diagnóstico consentido;
 - consulta e download passivos de nova versão;
+- verificação opcional de sincronismo com o OneDrive ao final do lote;
 - CI Windows com Ruff e Pytest;
 - build e publicação de release com hashes e confirmação manual.
 
@@ -43,38 +44,34 @@ O núcleo está em `src/core/`, os adaptadores em
 
 ## Última validação observada
 
-Em 12 de novembro de 2026:
+Em 16 de dezembro de 2026:
 
 - `python -m ruff check .`: aprovado;
-- `python -m pytest`: **177 testes aprovados** em Python 3.13.17;
-- verificação de links Markdown relativos: aprovada;
+- `python -m pytest`: **207 testes aprovados** em Python 3.13;
 - `git diff --check`: aprovado.
 
-A regra de timestamp do backup foi generalizada: o nome do ZIP usa a maior data
-de modificação entre todos os arquivos relacionados que entram no backup. O
-caso real SEL com `.rdb` de 6 de novembro e `.scd` de 11 de novembro passou de
-`Conflito SHA` para substituição planejada com timestamp de 11 de novembro, sem
-alterar os arquivos reais durante a validação.
+A versão **1.19.0** acrescenta a verificação de sincronismo com o OneDrive
+([ADR 010](decisions/010-onedrive-sync-verification-local-read.md)): ao final
+do lote, somente os arquivos que o lote gravou em `ATU` e `HIS` são
+acompanhados por leitura local, sem login nem elevação. A opção
+`verify_onedrive_sync` vem ligada e fica desabilitada quando as pastas estão
+fora do OneDrive. A mesma versão agrupa `.scd`/`.selaprj` do mesmo projeto SEL
+com comentários diferentes, mostra o aviso de pasta sincronizada somente ao
+gerar backups e corrige um encerramento inesperado quando a janela de
+progresso fechava durante uma atualização.
 
-O seletor de retenção da janela `Limpeza HIS` passou a reservar dimensões
-mínimas e a desenhar os botões de incremento e decremento dentro da borda do
-campo, com contraste coerente nos temas claro e escuro. Os 21 testes de
-apresentação da GUI foram aprovados após o ajuste.
+O beta `1.19.0-beta.1` foi testado pelo mantenedor com `ATU` e `HIS` dentro do
+OneDrive: o lote sincronizou e a espera terminou sem pendências. Esse teste
+revelou os dois últimos ajustes acima, cobertos por testes de regressão.
 
-O release local **v1.18.2** foi gerado e passou pela verificação de hashes e
-assets. O smoke test isolado abriu a janela principal, encerrou os workers e o
-event loop com código zero e não deixou marcador de sessão órfão. Nenhum
-commit, tag, push ou GitHub Release foi criado nesta etapa.
-
-Após o sucesso dos testes, o callback de encerramento do Pytest registrou
-`PermissionError` ao inspecionar `pytest-current` no diretório temporário do
-perfil Windows. O processo terminou com código zero e nenhum teste falhou. Esse
-aviso descreve limitação de limpeza do ambiente, não evidência de falha do
-produto.
+O release local **v1.19.0** foi gerado por `scripts/release.ps1` e passou pela
+verificação de hashes e assets. O smoke test isolado abriu a janela principal,
+encerrou workers e event loop com código zero e não deixou marcador de sessão
+órfão. Até este registro, nenhuma tag ou GitHub Release foi criado.
 
 ## Próxima prioridade conhecida
 
-O roadmap ativo aponta **v1.19.0 — novos tipos de IED**. Um novo tipo somente
+O roadmap ativo aponta **v1.20.0 — novos tipos de IED**. Um novo tipo somente
 deve ser iniciado quando existir amostra limpa/sanitizada ou descrição técnica
 confiável que permita testar:
 

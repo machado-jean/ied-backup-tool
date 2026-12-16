@@ -4,6 +4,31 @@ import pytest
 
 from src.config.config_manager import AppConfig, ConfigError, load_config, parse_config, save_config
 
+BASE_CONFIG = {
+    "colaborador": "Colaborador Exemplo",
+    "atu_path": "C:/BKP/ATU",
+    "his_path": "C:/BKP/HIS",
+}
+
+
+def test_onedrive_sync_verification_is_enabled_by_default() -> None:
+    assert parse_config(BASE_CONFIG).verify_onedrive_sync is True
+
+
+@pytest.mark.parametrize("raw_value", ["false", 0, None, []])
+def test_invalid_onedrive_sync_value_falls_back_to_enabled(raw_value) -> None:
+    config = parse_config({**BASE_CONFIG, "verify_onedrive_sync": raw_value})
+
+    assert config.verify_onedrive_sync is True
+
+
+def test_disabled_onedrive_sync_verification_is_saved_and_loaded(tmp_path: Path) -> None:
+    path = tmp_path / "config.json"
+    save_config(path, parse_config({**BASE_CONFIG, "verify_onedrive_sync": False}))
+
+    assert '"verify_onedrive_sync": false' in path.read_text(encoding="utf-8")
+    assert load_config(path).verify_onedrive_sync is False
+
 
 def test_parse_config_normalizes_collaborator() -> None:
     config = parse_config(

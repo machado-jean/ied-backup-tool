@@ -9,12 +9,13 @@ discarded decisions.
 
 | Estimated version | Milestone | Expected scope |
 | --- | --- | --- |
-| `v1.19.0` | New IED types | Add new vendors/software only when clean/sanitized samples and reliable identification, version, and included-file rules are available. |
+| `v1.20.0` | New IED types | Add new vendors/software only when clean/sanitized samples and reliable identification, version, and included-file rules are available. |
 
 ## Implemented History
 
 | Version | Milestone | Main deliveries |
 | --- | --- | --- |
+| `v1.19.0` | OneDrive sync verification | At the end of a batch, waits for the files written to ATU and HIS to sync with OneDrive, through local reads and without sign-in; warns after 1 minute and offers to open ATU when sync is pending; groups SEL companions from the same project with different comments; shows the synced-folder warning only when generating backups. |
 | `v1.18.2` | Related-file timestamps and visual polish | Uses the newest modification time among every file included in a backup, fixes the HIS Cleanup retention selector, and simplifies download badges. |
 | `v1.18.0` | Family identity and cross-software choice | Treats version-only changes as updates to the same current backup; requires an explicit choice when the same project appears under another family; uses `IED-PACK` composition to archive only covered individual backups. |
 | `v1.0.0` | Initial functional version | Consolidated backup flow, standardized ZIP generation, and `ATU`/`HIS` organization. |

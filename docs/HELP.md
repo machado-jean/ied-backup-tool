@@ -112,7 +112,8 @@ Nesses casos, o projeto pode ser identificado incorretamente.
 5. Confira a prévia do lote.
 6. Clique em `Gerar backups`.
 7. Aguarde a conclusão ou use `Cancelar` se precisar interromper antes do
-   próximo arquivo.
+   próximo arquivo. Com `Verificar sincronismo com OneDrive` marcado, o
+   programa também aguarda os arquivos do lote em `ATU` e `HIS` sincronizarem.
 8. Quando necessário, use `Limpeza HIS` para revisar backups antigos antes de
    remover qualquer arquivo.
 
@@ -266,7 +267,9 @@ candidatos para exclusão.
 
 - Arquivos muito grandes podem demorar para compactar e copiar.
 - Pastas sincronizadas por OneDrive, SharePoint ou similares podem atrasar ou
-  bloquear arquivos enquanto a sincronização está em andamento.
+  bloquear arquivos enquanto a sincronização está em andamento. Quando ATU ou
+  HIS estão numa dessas pastas, o aviso "Pasta sincronizada detectada" aparece
+  ao clicar em **Gerar backups**, não ao salvar as configurações.
 - Arquivos abertos nos softwares de engenharia podem ficar bloqueados pelo
   Windows.
 - O projeto sempre é identificado pelo texto antes do primeiro sublinhado

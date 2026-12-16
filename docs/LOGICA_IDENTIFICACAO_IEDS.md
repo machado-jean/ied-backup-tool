@@ -77,7 +77,12 @@ Regra:
 
 - o arquivo principal é o `.rdb`;
 - o projeto é identificado pelo texto antes do primeiro sublinhado `"_"`;
-- arquivos `.scd` ou `.selaprj` com o mesmo nome-base entram como acompanhantes;
+- arquivos `.scd` ou `.selaprj` do mesmo projeto entram como acompanhantes. O
+  comentário depois do primeiro `"_"` não precisa coincidir:
+  `SE-AAA_COMENTARIO.rdb` aceita `SE-AAA.scd` ou `SE-AAA_OUTRO.scd`;
+- um acompanhante com o mesmo nome-base de um `.rdb` pertence sempre a esse
+  `.rdb`. Os demais acompanhantes do projeto entram somente no `.rdb` mais
+  recente, para que o mesmo arquivo não avance a data de backups anteriores;
 - a data/hora do backup é a maior modificação entre o `.rdb` e todos os
   acompanhantes efetivamente incluídos no ZIP;
 - a versão do QuickSet é lida no `.rdb`;
@@ -97,7 +102,7 @@ Resumo:
 ```text
 Automatica: normalmente sim
 Versão manual: somente quando a versão do QuickSet não for encontrada
-Arquivos adicionais: .scd ou .selaprj com mesmo nome-base
+Arquivos adicionais: .scd ou .selaprj do mesmo projeto
 ```
 
 ## ABB PCM600

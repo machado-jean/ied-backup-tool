@@ -110,6 +110,29 @@ remains disabled.
 If cancellation is requested during ZIP staging, the staged ZIP is discarded and
 is not copied to `ATU`/`HIS`.
 
+### Verify OneDrive sync
+
+When `ATU` and `HIS` live inside OneDrive, `Verify OneDrive sync` keeps the
+batch from ending before the copy reaches the cloud. It is checked by default;
+if you uncheck it, the choice is saved in `config.json`. If `ATU` or `HIS` is
+outside OneDrive, the option is disabled and its tooltip names the folder.
+
+With the option checked:
+
+- only files the batch created or moved in `ATU` and `HIS` are checked; the
+  project folder and older backups are not;
+- after writing the backups, the app waits until those files are synced (green
+  OneDrive icon);
+- if any file is still not synced after 1 minute, the app lists them and asks
+  whether to keep waiting;
+- `Stop waiting` ends only the wait: backups already written are kept, and the
+  summary warns that sync is pending, with an `Open ATU` button to check the
+  folder.
+
+The check is local and read-only: the app reads the state OneDrive reports to
+Windows, with no sign-in and no internet access. It cannot tell a file still
+queued for upload from one blocked by a OneDrive error; both show as pending.
+
 ### Project identification in source filenames
 
 For file-based project types, the project identifier is the text before the

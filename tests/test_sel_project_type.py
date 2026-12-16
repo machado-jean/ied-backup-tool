@@ -104,6 +104,78 @@ def test_sel_latest_backup_uses_newest_related_file_timestamp(tmp_path: Path) ->
     assert plan.timestamp_text == "2026-06-21_10h30"
 
 
+def _write_rdb(path: Path, when: datetime) -> Path:
+    path.write_text("Saved with Main Shell Version: 7.5.3.10", encoding="utf-8")
+    os.utime(path, (when.timestamp(), when.timestamp()))
+    return path
+
+
+def _write_architect(path: Path, when: datetime, version: str = "2.4.2.34") -> Path:
+    path.write_text(f'<Header toolID="AcSELerator Architect {version}" />', encoding="utf-8")
+    os.utime(path, (when.timestamp(), when.timestamp()))
+    return path
+
+
+def test_sel_companion_without_comment_joins_commented_rdb(tmp_path: Path) -> None:
+    project_dir = tmp_path / "IED-DES"
+    atu = tmp_path / "IED-ATU"
+    his = tmp_path / "IED-HIS"
+    project_dir.mkdir()
+    rdb = _write_rdb(project_dir / "SE-XXX_COMENTARIO-LONGO.rdb", datetime(2026, 6, 19, 8, 0))
+    scd = _write_architect(project_dir / "SE-XXX.scd", datetime(2026, 6, 20, 9, 45))
+
+    results = process_all_backups(
+        project_dir=project_dir,
+        atu_path=atu,
+        his_path=his,
+        collaborator="COLABORADOR EXEMPLO",
+        stage=BackupStage.DEV,
+        project_type=SEL_PROJECT_TYPE,
+    )
+
+    assert [result.status for result in results] == ["stored"]
+    assert SEL_PROJECT_TYPE.get_related_files(rdb) == [rdb, scd]
+    [zip_path] = list(atu.glob("*.zip"))
+    assert zip_path.name == (
+        "QUICKSET-V7.5.3.10-ARCHITECT-V2.4.2.34_SE-XXX_2026-06-20_09h45_"
+        "COLABORADOR EXEMPLO_DEV.zip"
+    )
+    with zipfile.ZipFile(zip_path) as archive:
+        assert archive.namelist() == [
+            BACKUP_INFO_FILENAME,
+            "SE-XXX_COMENTARIO-LONGO.rdb",
+            "SE-XXX.scd",
+        ]
+
+
+def test_sel_companion_with_different_comment_joins_rdb(tmp_path: Path) -> None:
+    project_dir = tmp_path / "IED-DES"
+    project_dir.mkdir()
+    rdb = _write_rdb(project_dir / "SE-XXX.rdb", datetime(2026, 6, 19, 8, 0))
+    selaprj = _write_architect(
+        project_dir / "SE-XXX_OUTRO-COMENTARIO.selaprj",
+        datetime(2026, 6, 19, 9, 0),
+    )
+    _write_architect(project_dir / "SE-YYY.scd", datetime(2026, 6, 19, 9, 0))
+
+    assert SEL_PROJECT_TYPE.get_related_files(rdb) == [rdb, selaprj]
+
+
+def test_sel_unmatched_companion_joins_only_newest_rdb_of_project(tmp_path: Path) -> None:
+    project_dir = tmp_path / "IED-DES"
+    project_dir.mkdir()
+    older_rdb = _write_rdb(project_dir / "SE-XXX_REV-A.rdb", datetime(2026, 6, 19, 8, 0))
+    newer_rdb = _write_rdb(project_dir / "SE-XXX_REV-B.rdb", datetime(2026, 6, 20, 8, 0))
+    older_own_scd = _write_architect(
+        project_dir / "SE-XXX_REV-A.scd",
+        datetime(2026, 6, 19, 8, 30),
+    )
+    loose_scd = _write_architect(project_dir / "SE-XXX.scd", datetime(2026, 6, 20, 8, 30))
+
+    assert SEL_PROJECT_TYPE.get_related_files(older_rdb) == [older_rdb, older_own_scd]
+    assert SEL_PROJECT_TYPE.get_related_files(newer_rdb) == [newer_rdb, loose_scd]
+
+
 def test_sel_version_fallback_is_used_when_quickset_is_missing(tmp_path: Path) -> None:
     project_dir = tmp_path / "IED-DES"
     atu = tmp_path / "IED-ATU"

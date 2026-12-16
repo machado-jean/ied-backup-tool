@@ -407,6 +407,35 @@ def test_plan_all_backups_does_not_create_atu_or_his(tmp_path: Path) -> None:
     assert not his.exists()
 
 
+def test_grouped_backups_ignore_comments_when_matching_sel_companions(
+    tmp_path: Path,
+) -> None:
+    project_dir = tmp_path / "IED-DES"
+    project_dir.mkdir()
+    timestamp = datetime(2026, 6, 19, 12, 30)
+
+    dz5 = create_dz5(project_dir / "SE-AAA_COMENTARIO-A.dz5", timestamp)
+    rdb = project_dir / "SE-AAA_COMENTARIO-B.rdb"
+    scd = project_dir / "SE-AAA.scd"
+    rdb.write_text("Saved with Main Shell Version: 7.5.3.10", encoding="utf-8")
+    scd.write_text('<Header toolID="AcSELerator Architect 2.4.2.34" />', encoding="utf-8")
+    os.utime(rdb, (timestamp.timestamp(), timestamp.timestamp()))
+    os.utime(scd, (timestamp.timestamp(), timestamp.timestamp()))
+
+    [plan] = plan_grouped_backups(
+        project_dir=project_dir,
+        atu_path=tmp_path / "IED-ATU",
+        his_path=tmp_path / "IED-HIS",
+        collaborator="COLABORADOR EXEMPLO",
+        stage=BackupStage.TAF,
+        project_types=[get_project_type("digsi5"), get_project_type("sel")],
+    )
+
+    assert plan.backup_name == "IED-PACK_SE-AAA_2026-06-19_12h30_COLABORADOR EXEMPLO_TAF.zip"
+    assert plan.software == "DIGSI5-V10.00 + QUICKSET-V7.5.3.10-ARCHITECT-V2.4.2.34"
+    assert plan.source_files == (dz5, rdb, scd)
+
+
 def test_grouped_backups_package_selected_types_by_substation(tmp_path: Path) -> None:
     project_dir = tmp_path / "IED-DES"
     atu = tmp_path / "IED-ATU"

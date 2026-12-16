@@ -28,6 +28,7 @@ links e erros de digitação podem ser ajustados sem alterar a decisão históri
 | [`007-consented-crash-diagnostics.md`](007-consented-crash-diagnostics.md) | Aceita | Diagnóstico de encerramento inesperado é concorrente, limitado e consentido. |
 | [`008-native-tls-trust-for-update-checks.md`](008-native-tls-trust-for-update-checks.md) | Aceita | Consulta de atualização usa confiança TLS nativa sem reduzir validação. |
 | [`009-gated-release-publication.md`](009-gated-release-publication.md) | Aceita | Publicador controla tag e release somente após gates e confirmação. |
+| [`010-onedrive-sync-verification-local-read.md`](010-onedrive-sync-verification-local-read.md) | Aceita | Sincronismo do OneDrive é lido localmente, só nos arquivos do lote. |
 
 ## Quando criar uma ADR
 

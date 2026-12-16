@@ -19,6 +19,16 @@ def test_is_version_newer_compares_semantic_parts() -> None:
     assert not is_version_newer("1.8.9", "1.9.1")
 
 
+def test_prerelease_sorts_before_final_release() -> None:
+    assert is_version_newer("1.19.0", "1.19.0-alpha.1")
+    assert is_version_newer("1.19.0", "1.19.0-beta.2")
+    assert is_version_newer("1.19.0-beta.1", "1.19.0-alpha.3")
+    assert is_version_newer("1.19.0-alpha.2", "1.19.0-alpha.1")
+    assert not is_version_newer("1.18.2", "1.19.0-alpha.1")
+    assert not is_version_newer("1.19.0-alpha.1", "1.19.0-alpha.1")
+    assert is_version_newer("1.19.0-alpha.1", "1.18.2")
+
+
 def test_check_latest_release_uses_github_payload() -> None:
     result = check_latest_release(
         "1.9.1",

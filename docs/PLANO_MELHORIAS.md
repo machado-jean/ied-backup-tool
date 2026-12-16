@@ -14,7 +14,7 @@ operacional claramente necessária.
 
 | Versão estimada | Marco | Entregas previstas |
 | --- | --- | --- |
-| `v1.19.0` | Novos tipos de IED | Adicionar novos fabricantes/softwares somente quando houver amostras limpas/sanitizadas e regra confiável de identificação, versão e arquivos incluídos. |
+| `v1.20.0` | Novos tipos de IED | Adicionar novos fabricantes/softwares somente quando houver amostras limpas/sanitizadas e regra confiável de identificação, versão e arquivos incluídos. |
 
 ## Histórico Implementado
 
@@ -23,6 +23,7 @@ notes detalhadas, mas ajuda a entender a evolução técnica do projeto.
 
 | Versão | Marco | Entregas principais |
 | --- | --- | --- |
+| `v1.19.0` | Verificação de sincronismo com OneDrive | Aguarda, ao final do lote, que os arquivos gravados em ATU e HIS sincronizem com o OneDrive, por leitura local e sem login; alerta após 1 minuto e oferece abrir ATU quando fica pendente; agrupa acompanhantes SEL do mesmo projeto com comentários diferentes; mostra o aviso de pasta sincronizada somente ao gerar backups. |
 | `v1.18.2` | Timestamp de arquivos relacionados e polimento visual | Usa a maior data de modificação entre todos os arquivos incluídos no backup, corrige o seletor de retenção da Limpeza HIS e simplifica os badges de downloads. |
 | `v1.18.0` | Identidade por família e decisão entre softwares | Trata mudança somente de versão como atualização do mesmo backup atual; solicita decisão explícita quando a mesma SE aparece em outra família; usa a composição do `IED-PACK` para arquivar somente os individuais cobertos. |
 | `v1.0.0` | Versão inicial funcional | Primeira versão consolidada do fluxo de backup, com processamento de arquivos de projeto, geração de ZIP padronizado e organização entre backup atual e histórico. |

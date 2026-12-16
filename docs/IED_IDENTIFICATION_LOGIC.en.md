@@ -38,7 +38,12 @@ Manual version: no.
 ## SEL QuickSet / Architect
 
 - Main file: `.rdb`.
-- Optional companion files with the same base name: `.scd` or `.selaprj`.
+- Optional companion files from the same project: `.scd` or `.selaprj`. The
+  comment after the first `_` does not need to match: `SE-AAA_COMMENT.rdb`
+  accepts `SE-AAA.scd` or `SE-AAA_OTHER.scd`.
+- A companion with the same base name as an `.rdb` always belongs to that
+  `.rdb`. Other companions of the project join only the newest `.rdb`, so the
+  same file does not advance the timestamp of earlier backups.
 - The backup timestamp is the newest modification time among the `.rdb` and
   every companion file actually included in the ZIP.
 - QuickSet version is read from the `.rdb`.

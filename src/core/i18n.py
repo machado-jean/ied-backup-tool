@@ -163,6 +163,41 @@ UI_TEXT = {
         "legacy_backup_rename_title": "Backups antigos encontrados",
         "mode": "Modo",
         "new": "Novos",
+        "onedrive": "OneDrive",
+        "onedrive_verify_sync": "Verificar sincronismo com OneDrive",
+        "onedrive_verify_sync_tooltip": (
+            "Ao final do lote, aguarda até os arquivos criados ou movidos em ATU e "
+            "HIS ficarem sincronizados com o OneDrive."
+        ),
+        "onedrive_unavailable_tooltip": (
+            "Indisponível: as pastas ATU e HIS precisam estar dentro do OneDrive. "
+            "Fora do OneDrive: {folders}"
+        ),
+        "onedrive_waiting_title": "Sincronismo com OneDrive",
+        "onedrive_waiting_progress": (
+            "Aguardando o OneDrive sincronizar os arquivos do lote em ATU e HIS...\n\n"
+            "Sincronizados: {synced} de {total}"
+        ),
+        "onedrive_stop_waiting": "Parar de aguardar",
+        "onedrive_slow_title": "OneDrive ainda sincronizando",
+        "onedrive_slow_message": (
+            "{count} arquivo(s) do lote ainda não sincronizaram após 1 minuto:\n\n"
+            "{files}\n\n"
+            "Confira o ícone do OneDrive na barra de tarefas. Continuar aguardando?"
+        ),
+        "onedrive_synced_message": (
+            "OneDrive: {count} arquivo(s) do lote sincronizados em ATU e HIS."
+        ),
+        "onedrive_pending_message": (
+            "Atenção: {count} arquivo(s) do lote ainda não estão sincronizados com o "
+            "OneDrive. Os backups foram gravados, mas confira o OneDrive antes de "
+            "considerar o lote concluído:\n{files}"
+        ),
+        "onedrive_error_message": (
+            "Não foi possível verificar o sincronismo com o OneDrive ({error}). "
+            "Os backups foram gravados; confira o OneDrive manualmente."
+        ),
+        "onedrive_pending_title": "Backups processados, sincronismo pendente",
         "no_digsi_found": "Nenhum arquivo DIGSI 5 encontrado nesta pasta.",
         "no_new_backups": "Não há backups novos para processar.",
         "no_project_files_found": "Nenhum arquivo de projeto suportado encontrado nesta pasta.",
@@ -417,6 +452,39 @@ UI_TEXT = {
         "legacy_backup_rename_title": "Old backups found",
         "mode": "Mode",
         "new": "New",
+        "onedrive": "OneDrive",
+        "onedrive_verify_sync": "Verify OneDrive sync",
+        "onedrive_verify_sync_tooltip": (
+            "At the end of the batch, waits until the files created or moved in ATU "
+            "and HIS are synced with OneDrive."
+        ),
+        "onedrive_unavailable_tooltip": (
+            "Unavailable: the ATU and HIS folders must be inside OneDrive. "
+            "Outside OneDrive: {folders}"
+        ),
+        "onedrive_waiting_title": "OneDrive sync",
+        "onedrive_waiting_progress": (
+            "Waiting for OneDrive to sync the batch files in ATU and HIS...\n\n"
+            "Synced: {synced} of {total}"
+        ),
+        "onedrive_stop_waiting": "Stop waiting",
+        "onedrive_slow_title": "OneDrive still syncing",
+        "onedrive_slow_message": (
+            "{count} batch file(s) are not synced after 1 minute:\n\n"
+            "{files}\n\n"
+            "Check the OneDrive icon in the taskbar. Keep waiting?"
+        ),
+        "onedrive_synced_message": "OneDrive: {count} batch file(s) synced in ATU and HIS.",
+        "onedrive_pending_message": (
+            "Warning: {count} batch file(s) are not synced with OneDrive yet. The "
+            "backups were written, but check OneDrive before considering the batch "
+            "complete:\n{files}"
+        ),
+        "onedrive_error_message": (
+            "Could not verify OneDrive sync ({error}). The backups were written; "
+            "check OneDrive manually."
+        ),
+        "onedrive_pending_title": "Backups processed, sync pending",
         "no_digsi_found": "No DIGSI 5 file found in this folder.",
         "no_new_backups": "There are no new backups to process.",
         "no_project_files_found": "No supported project file found in this folder.",
