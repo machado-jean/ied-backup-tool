@@ -106,8 +106,10 @@ resultado do smoke test e se houve publicação.
 
 ## 7. Commit, push e publicação
 
-Depois da validação do usuário, commit e push das alterações rastreadas podem
-ser feitos quando explicitamente autorizados. No fluxo normal, não criar nem
+Depois da validação do usuário e com autorização explícita, enviar as alterações
+em uma branch, abrir o Pull Request e fazer squash merge com o CI verde. Em
+seguida, atualizar a cópia local com `git switch master` e `git pull --ff-only`,
+porque o publicador exige `master` igual ao GitHub. No fluxo normal, não criar nem
 enviar manualmente a tag; o publicador gerado é o responsável.
 
 ```powershell

@@ -2,7 +2,9 @@
 
 Este arquivo é a entrada de contexto para agentes de desenvolvimento. Ele não
 substitui o código, os testes ou a documentação canônica. Antes de alterar o
-projeto, leia este arquivo e os documentos indicados para o escopo da tarefa.
+projeto, leia este arquivo e os documentos indicados para o escopo da tarefa. O
+ciclo de trabalho, os comandos e os agentes do Claude Code ficam em
+[`CLAUDE.md`](CLAUDE.md).
 
 ## Produto
 

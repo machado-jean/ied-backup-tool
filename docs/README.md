@@ -12,6 +12,8 @@ comportamento executável.
 | Documento | Finalidade | Revisar quando |
 | --- | --- | --- |
 | [`AGENTS.md`](../AGENTS.md) | Contexto permanente, invariantes e forma de trabalhar no repositório. | Mudança de arquitetura, processo, segurança ou verificação. |
+| [`CLAUDE.md`](../CLAUDE.md) | Ciclo de trabalho, comandos e limites do Claude Code; regras, agentes e hooks em `.claude/`. | Mudança de processo, comando ou agente. |
+| [`code-map.md`](code-map.md) | Onde fica cada área: módulos, testes, documentos e arquivos grandes. | Módulo criado, movido ou dividido. |
 | [`ARQUITETURA.md`](ARQUITETURA.md) | Componentes, dependências, fluxos e fronteiras do sistema. | Mudança estrutural ou novo subsistema. |
 | [`AMBIENTE_DESENVOLVIMENTO.md`](AMBIENTE_DESENVOLVIMENTO.md) | Preparação reproduzível do PC e comandos de desenvolvimento. | Mudança de Python, dependência, ferramenta ou comando. |
 | [`CONTINUIDADE.md`](CONTINUIDADE.md) | Migração para outro computador, backup e recuperação do projeto. | Mudança em dados locais, Git, release ou restauração. |

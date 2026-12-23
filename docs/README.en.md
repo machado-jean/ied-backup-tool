@@ -12,6 +12,8 @@ the source of truth for executable behaviour.
 | Document | Purpose |
 | --- | --- |
 | [`AGENTS.md`](../AGENTS.md) | Permanent repository context, invariants, and working rules. |
+| [`CLAUDE.md`](../CLAUDE.md) | Claude Code workflow, commands, and limits (Portuguese); rules, agents, and hooks in `.claude/`. |
+| [`code-map.md`](code-map.md) | Modules, tests, and documents by area (Portuguese). |
 | [`ARCHITECTURE.en.md`](ARCHITECTURE.en.md) | Components, dependencies, flows, and system boundaries. |
 | [`DEVELOPMENT_ENVIRONMENT.en.md`](DEVELOPMENT_ENVIRONMENT.en.md) | Reproducible workstation setup and development commands. |
 | [`CONTINUITY.en.md`](CONTINUITY.en.md) | Migration, backup, and project recovery. |
