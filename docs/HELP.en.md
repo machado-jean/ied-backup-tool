@@ -299,6 +299,13 @@ ZIP directly to the support contact.
 Try copying the executable to a local, non-synced folder. If it opens normally,
 the likely cause is sync, pending cloud activity, or folder permissions.
 
+### The file changed after the preview
+
+The message is `O arquivo mudou depois da previa`: the IED file was saved again
+between the preview and the backup. Nothing from that item was stored in `ATU` or
+`HIS`, because its date and SHA256 would not match the content. Finish saving in the
+vendor software, refresh the preview, and generate it again.
+
 ### The project was identified incorrectly
 
 Check the `Project` column. Rename the file so the SE, ETD, bay, or equipment

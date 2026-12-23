@@ -8,9 +8,9 @@ project, so one damaged file never takes the other projects down.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
-import time
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
@@ -26,6 +26,8 @@ from src.config.config_manager import (
     parse_config,
     save_config,
 )
+from src.core.app_logging import LOGGER_NAME
+from src.core.file_ops import discard_file, retry_when_locked, write_text_atomic
 from src.core.i18n import DEFAULT_LANGUAGE
 from src.core.naming import format_collaborator_name, normalize_person_name_part
 
@@ -51,8 +53,8 @@ SKIPPED_ROOT_FOLDERS = frozenset(
 SKIPPED_FOLDERS = frozenset({".git", ".venv", "__pycache__", "appdata", "node_modules"})
 # OFFLINE and RECALL_ON_DATA_ACCESS: reading the file would download it.
 CLOUD_ONLY_ATTRIBUTES = 0x00001000 | 0x00400000
-REPLACE_ATTEMPTS = 5
-REPLACE_RETRY_SECONDS = 0.05
+READ_RETRY_DELAYS = (0.05, 0.1)
+LOGGER = logging.getLogger(f"{LOGGER_NAME}.project_store")
 
 
 class ProjectStoreError(RuntimeError):
@@ -126,7 +128,7 @@ class ProjectStore:
         """Return shared preferences, keeping a copy of an unreadable file."""
 
         try:
-            raw = _read_json_object(self.settings_path)
+            raw = _read_json_or_backup(self.settings_path, lambda content: content)
         except FileNotFoundError:
             return SharedSettings()
         except (OSError, ValueError):
@@ -172,7 +174,7 @@ class ProjectStore:
             raise ProjectStoreError(str(exc)) from exc
         for path in paths:
             try:
-                projects.append(_record_from_json(_read_json_object(path), path.stem))
+                projects.append(_read_record(path))
             except (OSError, ValueError, ConfigError):
                 invalid.append(path)
         projects.sort(key=lambda project: project.name.casefold())
@@ -183,7 +185,7 @@ class ProjectStore:
 
         path = self._project_path(project_id)
         try:
-            return _record_from_json(_read_json_object(path), path.stem)
+            return _read_record(path)
         except (OSError, ValueError, ConfigError) as exc:
             raise ProjectStoreError(f"Projeto invalido: {path}") from exc
 
@@ -198,10 +200,12 @@ class ProjectStore:
     def remove_project(self, project_id: str) -> None:
         """Forget a registration without touching project, ATU, or HIS files."""
 
+        path = self._project_path(project_id)
         try:
-            self._project_path(project_id).unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
         except OSError as exc:
             raise ProjectStoreError(str(exc)) from exc
+        discard_file(_backup_path(path))
 
     def find_by_folder(self, folder: Path) -> ProjectRecord | None:
         """Return the project registered for a folder, if any."""
@@ -385,42 +389,58 @@ def timestamp_now() -> str:
 
 
 def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
-    """Replace a JSON file only after the new content is completely written."""
+    """Replace a JSON file safely and keep a copy to recover it if damaged."""
 
-    temporary = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    text = json.dumps(payload, indent=2, ensure_ascii=False)
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary.write_text(
-            json.dumps(payload, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
-        _replace_with_retry(temporary, path)
+        write_text_atomic(path, text)
     except OSError as exc:
-        try:
-            temporary.unlink(missing_ok=True)
-        except OSError:
-            pass
         raise ProjectStoreError(f"Nao foi possivel gravar {path}: {exc}") from exc
+    try:
+        write_text_atomic(_backup_path(path), text)
+    except OSError:
+        # An outdated copy could bring back old folders later; no copy is safer.
+        discard_file(_backup_path(path))
 
 
-def _replace_with_retry(source: Path, target: Path) -> None:
-    """Tolerate the short locks antivirus and indexers place on Windows files."""
+def _backup_path(path: Path) -> Path:
+    return path.with_name(f"{path.name}.bak")
 
-    for attempt in range(REPLACE_ATTEMPTS):
+
+def _read_json_or_backup[T](path: Path, parse: Callable[[dict[str, Any]], T]) -> T:
+    """Read a stored file, using its spare copy when the content is damaged.
+
+    A missing file stays missing, because the person may have removed it on purpose,
+    and a locked file is reported, because its content may be newer than the copy.
+    """
+
+    try:
+        return parse(_read_json_object(path))
+    except (ValueError, ConfigError):
         try:
-            os.replace(source, target)
-            return
-        except PermissionError:
-            if attempt == REPLACE_ATTEMPTS - 1:
-                raise
-            time.sleep(REPLACE_RETRY_SECONDS)
+            recovered = parse(_read_json_object(_backup_path(path)))
+        except (OSError, ValueError, ConfigError):
+            pass
+        else:
+            LOGGER.warning("Damaged file recovered from its copy: %s", path.name)
+            return recovered
+        raise
+
+
+def _read_text(path: Path) -> str:
+    # The window waits for these reads, so only a very short lock is tolerated.
+    return retry_when_locked(lambda: path.read_text(encoding="utf-8-sig"), READ_RETRY_DELAYS)
 
 
 def _read_json_object(path: Path) -> dict[str, Any]:
-    raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    raw = json.loads(_read_text(path))
     if not isinstance(raw, dict):
         raise ValueError(f"JSON object expected: {path}")
     return raw
+
+
+def _read_record(path: Path) -> ProjectRecord:
+    return _read_json_or_backup(path, lambda raw: _record_from_json(raw, path.stem))
 
 
 def _record_from_json(raw: Any, project_id: str) -> ProjectRecord:

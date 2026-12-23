@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from src.core.file_ops import write_text_atomic
 from src.core.i18n import DEFAULT_LANGUAGE
 from src.core.naming import (
     compact_collaborator_name,
@@ -67,8 +68,10 @@ def load_config(path: Path) -> AppConfig:
 
     try:
         raw = json.loads(path.read_text(encoding="utf-8-sig"))
-    except json.JSONDecodeError as exc:
+    except ValueError as exc:
         raise ConfigError(f"Arquivo de configuracao invalido: {path}") from exc
+    if not isinstance(raw, dict):
+        raise ConfigError(f"Arquivo de configuracao invalido: {path}")
 
     return parse_config(raw)
 
@@ -76,7 +79,6 @@ def load_config(path: Path) -> AppConfig:
 def save_config(path: Path, config: AppConfig) -> None:
     """Persist the current GUI configuration in a portable JSON format."""
 
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "nome": config.collaborator_first_name,
         "sobrenome": config.collaborator_last_name,
@@ -94,7 +96,7 @@ def save_config(path: Path, config: AppConfig) -> None:
     }
     if config.theme is not None:
         payload["theme"] = config.theme
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_text_atomic(path, json.dumps(payload, indent=2, ensure_ascii=False))
 
 
 def parse_config(raw: dict[str, Any]) -> AppConfig:

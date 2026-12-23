@@ -20,6 +20,7 @@ O nome entre parênteses é a área usada nas mensagens de commit.
 | Nome do ZIP e identificador do projeto | `naming.py` | `test_naming.py` |
 | ZIP, metadados e SHA256 | `zipper.py`, `backup_metadata.py`, `hashing.py`, `integrity.py` | `test_zipper.py`, `test_backup_metadata.py`, `test_hashing.py`, `test_integrity.py` |
 | Limpeza do `HIS` | `history_cleanup.py` | `test_history_cleanup.py` |
+| Gravação segura e bloqueios do Windows | `file_ops.py` | `test_file_ops.py`, `test_project_store.py` |
 | Sincronismo com o OneDrive | `onedrive_sync.py` | `test_onedrive_sync.py`, `test_onedrive_sync_worker.py` |
 
 Linha de comando: `src/main.py`. Regra de agente: `.claude/rules/nucleo.md`.

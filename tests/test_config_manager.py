@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -261,3 +262,28 @@ def test_save_config_writes_theme_only_after_explicit_selection(tmp_path: Path) 
 def test_parse_config_requires_paths() -> None:
     with pytest.raises(ConfigError, match="his_path"):
         parse_config({"colaborador": "Colaborador Exemplo", "atu_path": "C:/BKP/ATU"})
+
+
+def test_interrupted_save_keeps_previous_config(tmp_path: Path, monkeypatch) -> None:
+    path = tmp_path / "config.json"
+    config = parse_config({"colaborador": "NOME SOBRENOME", "atu_path": "A", "his_path": "H"})
+    save_config(path, config)
+
+    def fail(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("os.replace", fail)
+    with pytest.raises(OSError, match="disk full"):
+        save_config(path, replace(config, theme="dark"))
+
+    assert load_config(path) == config
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("content", [b"\x00\x00", b"\xff\xfe\xfa", b"[]", b"{"])
+def test_damaged_config_has_a_clear_error(tmp_path: Path, content: bytes) -> None:
+    path = tmp_path / "config.json"
+    path.write_bytes(content)
+
+    with pytest.raises(ConfigError):
+        load_config(path)

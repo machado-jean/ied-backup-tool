@@ -68,6 +68,12 @@ Release contains `IED_Backup_Manager.exe` (SHA256 `97f16e6c…c218`),
 `SHA256SUMS.txt`, matching the local build hashes. The maintainer tested the
 update from v1.18.2: the new-version notice and the v1.19.0 download worked.
 
+**Fixes not released yet** (automated tests only): a new ZIP is refused when its source
+changed after the preview; short file locks are retried for about 1.5 seconds; locked
+temporary leftovers no longer turn a stored backup into a failure; a failure after the
+previous backup reached `HIS` no longer empties `ATU`; and settings are written by
+replacement, with a `.bak` copy of each registration used when the original is damaged.
+
 Restart by checking the worktree, reading `AGENTS.md`, the roadmap and relevant
 ADRs, then running Ruff and Pytest. Code signing remains paused; operational
 reports, external `.sha256` files, and build-on-every-change remain outside the

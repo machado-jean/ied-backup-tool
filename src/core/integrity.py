@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 from src.core.hashing import calculate_sha256
-from src.core.zipper import BACKUP_INFO_FILENAME
+from src.core.zipper import BACKUP_INFO_FILENAME, BackupZipError
 
 
 def source_sha256_map(source_files: tuple[Path, ...]) -> dict[str, str]:
@@ -40,6 +42,30 @@ def has_sha256_conflict(source_files: tuple[Path, ...], backup_path: Path) -> bo
     if not planned_hashes or not existing_hashes:
         return False
     return planned_hashes != existing_hashes
+
+
+def ensure_zip_matches_info(zip_path: Path, info_text: str | None) -> None:
+    """Refuse a new ZIP whose content is not what its own metadata describes.
+
+    The SHA256 values come from the preview. A file saved again before the backup
+    would otherwise be stored under the wrong date and hash.
+    """
+
+    expected = Counter(_parse_backup_info_sha256(info_text or "").values())
+    if not expected:
+        return
+    actual: Counter[str] = Counter()
+    with zipfile.ZipFile(zip_path) as archive:
+        for name in archive.namelist():
+            if name == BACKUP_INFO_FILENAME:
+                continue
+            with archive.open(name) as member:
+                actual[hashlib.file_digest(member, "sha256").hexdigest().upper()] += 1
+    if actual != expected:
+        raise BackupZipError(
+            "O arquivo mudou depois da previa e o backup nao foi gravado. "
+            f"Atualize a previa e gere novamente: {zip_path.name}"
+        )
 
 
 def _parse_backup_info_sha256(content: str) -> dict[str, str]:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -168,8 +169,8 @@ def test_failed_write_keeps_previous_file(
     def fail(*_args):
         raise PermissionError("locked")
 
-    monkeypatch.setattr(project_store_module.os, "replace", fail)
-    monkeypatch.setattr(project_store_module, "REPLACE_RETRY_SECONDS", 0)
+    monkeypatch.setattr("os.replace", fail)
+    monkeypatch.setattr("time.sleep", lambda _seconds: None)
     with pytest.raises(ProjectStoreError):
         store.save_project(replace(project, name="NOVO"))
 
@@ -194,3 +195,71 @@ def test_removing_project_keeps_its_files(store: ProjectStore, tmp_path: Path) -
 
     assert store.list_projects().projects == ()
     assert project.project_dir.is_dir()
+
+
+def test_damaged_files_are_recovered_from_their_copies(
+    store: ProjectStore, tmp_path: Path
+) -> None:
+    project = _project(tmp_path)
+    settings = SharedSettings(first_name="NOME", last_name="SOBRENOME")
+    store.save_project(project)
+    store.save_settings(settings)
+
+    # What an interrupted write can leave behind: the right size, only zeros.
+    [project_file] = store.projects_dir.glob("*.json")
+    project_file.write_bytes(bytes(project_file.stat().st_size))
+    store.settings_path.write_bytes(bytes(store.settings_path.stat().st_size))
+
+    listing = store.list_projects()
+    assert listing.projects == (project,)
+    assert listing.invalid_files == ()
+    assert store.load_settings() == settings
+
+
+def test_removed_project_does_not_come_back_from_its_copy(
+    store: ProjectStore, tmp_path: Path
+) -> None:
+    project = _project(tmp_path)
+    store.save_project(project)
+
+    store.remove_project(project.project_id)
+
+    assert list(store.projects_dir.iterdir()) == []
+
+
+def test_locked_project_does_not_return_old_data(
+    store: ProjectStore, tmp_path: Path, monkeypatch
+) -> None:
+    project = _project(tmp_path)
+    store.save_project(project)
+    real_read = Path.read_text
+
+    def locked(self, *args, **kwargs):
+        if self.suffix == ".json":
+            raise PermissionError("in use")
+        return real_read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", locked)
+    monkeypatch.setattr("time.sleep", lambda _seconds: None)
+
+    with pytest.raises(ProjectStoreError):
+        store.load_project(project.project_id)
+
+
+def test_outdated_copy_is_dropped_when_it_cannot_be_updated(
+    store: ProjectStore, tmp_path: Path, monkeypatch
+) -> None:
+    project = _project(tmp_path)
+    store.save_project(project)
+    real_replace = os.replace
+
+    def fail_copy(source, target):
+        if str(target).endswith(".bak"):
+            raise OSError("disk full")
+        real_replace(source, target)
+
+    monkeypatch.setattr("os.replace", fail_copy)
+    store.save_project(replace(project, atu_path=tmp_path / "ATU-NOVO"))
+
+    assert store.load_project(project.project_id).atu_path == tmp_path / "ATU-NOVO"
+    assert list(store.projects_dir.glob("*.bak")) == []

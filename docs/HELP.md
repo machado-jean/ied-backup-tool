@@ -412,6 +412,13 @@ pasta sincronizada.
 Feche DIGSI, QuickSet, Architect, PCM600 ou INGESYS antes de gerar backups.
 Depois atualize a prévia e tente novamente.
 
+### O arquivo mudou depois da prévia
+
+O arquivo do IED foi salvo de novo entre a prévia e a geração do backup. Nada desse
+item foi gravado em `ATU` ou `HIS`, porque a data e o SHA256 não corresponderiam ao
+conteúdo. Termine de salvar no software do fabricante, atualize a prévia e gere
+novamente.
+
 ### O projeto foi identificado errado
 
 Confira a coluna `Projeto`. Se estiver incorreta, renomeie o arquivo para que o
