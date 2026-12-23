@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QMessageBox, QWidget
 
 from src.core.i18n import ui_text
+
+NOTICE_SECONDS = 15
 
 
 def ask_software_choice(
@@ -89,6 +92,52 @@ def question_yes_no(
     message.setDefaultButton(default_button)
     translate_yes_no_buttons(message, language)
     return QMessageBox.StandardButton(message.exec())
+
+
+def confirm_open_logs(parent: QWidget, *, time: str, language: str) -> bool:
+    """Tell that the previous session failed; return whether to open the log folder."""
+
+    message = QMessageBox(parent)
+    message.setIcon(QMessageBox.Icon.Warning)
+    message.setWindowTitle(ui_text("failure_notice_title", language))
+    message.setText(ui_text("failure_notice_message", language).format(time=time))
+    open_button = message.addButton(
+        ui_text("failure_notice_open_logs", language), QMessageBox.ButtonRole.ActionRole
+    )
+    close_button = message.addButton(
+        ui_text("close", language), QMessageBox.ButtonRole.RejectRole
+    )
+    message.setDefaultButton(close_button)
+    message.exec()
+    return message.clickedButton() is open_button
+
+
+def show_timed_notice(
+    parent: QWidget, *, title: str, text: str, seconds: int = NOTICE_SECONDS
+) -> None:
+    """Show a notice that closes with OK or by itself, counting down on the button."""
+
+    message = QMessageBox(parent)
+    message.setIcon(QMessageBox.Icon.Information)
+    message.setWindowTitle(title)
+    message.setText(text)
+    message.setStandardButtons(QMessageBox.StandardButton.Ok)
+    button = message.button(QMessageBox.StandardButton.Ok)
+    remaining = seconds
+    button.setText(f"OK ({remaining})")
+
+    def count_down() -> None:
+        nonlocal remaining
+        remaining -= 1
+        button.setText(f"OK ({remaining})")
+        if remaining <= 0:
+            message.accept()
+
+    timer = QTimer(message)
+    timer.timeout.connect(count_down)
+    timer.start(1000)
+    message.exec()
+    timer.stop()
 
 
 def translate_yes_no_buttons(message: QMessageBox, language: str) -> None:

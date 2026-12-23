@@ -120,7 +120,6 @@ class SettingsWindow(QDialog):
             atu_path=atu,
             his_path=his,
             language=self.language,
-            warn_synced_folders=False,
         ):
             return
 
@@ -141,6 +140,9 @@ class SettingsWindow(QDialog):
                 self.config.history_cleanup if self.config else HistoryCleanupConfig()
             ),
             verify_onedrive_sync=self.config.verify_onedrive_sync if self.config else True,
+            synced_folder_notified=(
+                self.config.synced_folder_notified if self.config else False
+            ),
         )
         save_config(self.config_path, config)
         self.saved.emit(config)

@@ -56,12 +56,16 @@ Files`, which requires an administrator to install and update.
   - Red: the project folder, `ATU`, or `HIS` was not found, or the configuration
     is incomplete.
   - Gray: check in progress.
-- **All, Up to date, Pending, ATU newer, and With problems:** show how many projects have each
-  status and filter the list.
+- **All, Up to date, Pending, ATU newer, With problems, and Inactive:** show how
+  many projects are in each group and filter the list.
 - **Last backup:** date of the newest ZIP of the project in the `ATU` folder.
 - **Folder, ATU, and HIS:** open the matching folder in File Explorer. The path
   and status reason of the selected project are shown below the list.
 - **Duplicate:** creates a project with the settings of another one.
+- **Deactivate:** keeps the registration of a finished project, with its folder, `ATU`,
+  `HIS`, and settings. The app stops checking its folders, and it appears with a gray
+  name, at the end of the status order and in the **Inactive** filter. The shortcuts
+  and the **Open** button still work. To bring it back, click **Reactivate**.
 - **Remove from list:** deletes only the registration and its settings. The
   project files, `ATU`, and `HIS` are not changed.
 - **Your details:** first and last name used in every project.
@@ -83,6 +87,13 @@ In a shared folder, first check whether someone else still uses the file.
 Statuses are checked when the app opens, when you return to the list, and every 2
 minutes while it is open. To check right away, use **Refresh** or F5. The time of the
 last check is shown to the right of the filters.
+
+Click the `Status`, `Project`, or `Last backup` title to sort: the first click is
+ascending, the second is descending, and the third returns to the default order. One
+column sorts at a time. The default order starts with the projects with problems,
+followed by ATU newer, pending, up to date, and inactive, alphabetically in each
+group.
+Projects without the information stay at the end, and the choice is remembered.
 
 The status compares names and dates without opening the files. The preview remains
 the complete check, including SHA256 conflicts.
@@ -137,9 +148,10 @@ unsafe nested paths.
 ## 3. Update Notice
 
 At startup, the application checks the latest public GitHub release. If a newer
-version exists, `Update now` is shown in the lower-left corner. It downloads the new
+version exists, the `Update now` button is shown in the lower-left corner. It downloads the new
 executable, checks the SHA256 published on GitHub, replaces the file, and reopens the
-app. If anything fails, the current version is kept and the download page opens in
+app. The footer then says that the app was updated and restarted, with the installed
+version. If anything fails, the current version is kept and the download page opens in
 the browser. `What's new?` opens the specific release page.
 
 The app does not replace itself automatically.
@@ -288,8 +300,8 @@ needed.
 Each execution uses its own marker with UUID, PID, process start time, and path,
 so simultaneous copies or copies opened from different folders do not overwrite
 one another. If a same-path session disappears without recording a normal exit,
-the next startup shows its location and may request permission to query only
-Windows events 1000/1001 near that time. This does not require UAC, and no
-information is sent automatically. Clean or handled markers are removed
+the next startup checks the log and Windows events 1000 and 1002 of that process
+by itself, and shows a notice only when it finds an error. This does not require
+UAC, and no information is sent. Clean or handled markers are removed
 immediately; other markers expire after 30 days and are limited to 20 per
 executable path.

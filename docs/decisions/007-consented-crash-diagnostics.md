@@ -4,7 +4,7 @@
 - Data: 2026-11-08 (registro retrospectivo)
 - Responsável: mantenedor do projeto
 - Substitui: nenhuma
-- Substituída por: nenhuma
+- Substituída por: ADR 013, somente no consentimento e nos eventos consultados
 
 ## Contexto
 

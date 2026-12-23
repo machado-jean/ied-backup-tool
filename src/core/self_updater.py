@@ -18,9 +18,10 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from src.core.app_logging import REPLACED_EXECUTABLE_SUFFIX
 from src.core.update_checker import UpdateCheckResult, native_tls_context
 
-BACKUP_SUFFIX = ".old"
+BACKUP_SUFFIX = REPLACED_EXECUTABLE_SUFFIX
 DOWNLOAD_SUFFIX = ".new"
 AFTER_UPDATE_ARGUMENT = "--after-update"
 CHUNK_SIZE = 256 * 1024

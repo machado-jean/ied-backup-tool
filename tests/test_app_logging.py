@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -36,6 +39,11 @@ def _write_session(
         encoding="utf-8",
     )
     return marker
+
+
+def _resolve_all() -> None:
+    for incident in app_logging.pending_previous_sessions():
+        app_logging.resolve_incident(incident)
 
 
 def test_daily_log_file_uses_local_app_data(monkeypatch, tmp_path) -> None:
@@ -78,11 +86,10 @@ def test_unclean_session_is_offered_on_next_start(monkeypatch, tmp_path) -> None
 
     app_logging.setup_application_logging("1.17.1")
 
-    incident = app_logging.pending_previous_session()
-    assert incident is not None
+    (incident,) = app_logging.pending_previous_sessions()
     assert Path(incident.executable).name == "IED_Backup_Manager.exe"
     assert Path(incident.marker_path) == marker
-    app_logging.resolve_pending_incident()
+    _resolve_all()
     assert not marker.exists()
     app_logging.mark_application_session_clean(0)
 
@@ -98,7 +105,7 @@ def test_clean_session_is_not_reported_as_incident(monkeypatch, tmp_path) -> Non
     assert not marker.exists()
     app_logging.setup_application_logging("1.17.1")
 
-    assert app_logging.pending_previous_session() is None
+    assert app_logging.pending_previous_sessions() == ()
     app_logging.mark_application_session_clean(0)
 
 
@@ -134,9 +141,48 @@ def test_active_session_and_other_executable_path_do_not_raise_alert(
     monkeypatch.setattr(app_logging, "_running_process_identity", process_identity)
     app_logging.setup_application_logging("1.17.2")
 
-    assert app_logging.pending_previous_session() is None
+    assert app_logging.pending_previous_sessions() == ()
     assert active.exists()
     assert other.exists()
+    app_logging.mark_application_session_clean(0)
+
+
+def test_version_replaced_by_an_update_is_not_reported_as_incident(monkeypatch, tmp_path) -> None:
+    """Rename a real running program, as the update does before the new version starts."""
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    executable = tmp_path / "IED_Backup_Manager.exe"
+    shutil.copy(Path(os.environ["SystemRoot"]) / "System32" / "ping.exe", executable)
+    monkeypatch.setattr(app_logging.sys, "argv", [str(executable)])
+    process = subprocess.Popen(
+        [str(executable), "-n", "60", "127.0.0.1"], stdout=subprocess.DEVNULL
+    )
+    try:
+        image, started_at = app_logging._running_process_identity(process.pid)
+        marker = _write_session(
+            tmp_path,
+            session_id="replaced",
+            executable=executable,
+            pid=process.pid,
+            last_seen=datetime.now(timezone.utc),
+            process_executable=image,
+            process_started_at=started_at,
+        )
+        executable.rename(executable.with_name(executable.name + ".old"))
+
+        app_logging.setup_application_logging("2.0.2")
+
+        assert app_logging.pending_previous_sessions() == ()
+        assert marker.exists()
+        app_logging.mark_application_session_clean(0)
+    finally:
+        process.kill()
+        process.wait(10)
+
+    # The same session is still reported when that version really died.
+    app_logging.setup_application_logging("2.0.2")
+    assert app_logging.pending_previous_sessions()
+    _resolve_all()
     app_logging.mark_application_session_clean(0)
 
 
@@ -167,9 +213,9 @@ def test_session_cleanup_applies_retention_and_per_path_limit(monkeypatch, tmp_p
     markers = list(app_logging.session_dir().glob("*.json"))
     assert not expired.exists()
     assert len(markers) == app_logging.MAX_PENDING_SESSIONS_PER_EXECUTABLE + 1
-    assert app_logging.pending_previous_session() is not None
-    assert app_logging.pending_previous_session().session_id == "pending-00"
-    app_logging.resolve_pending_incident()
+    assert app_logging.pending_previous_sessions()
+    assert app_logging.pending_previous_sessions()[0].session_id == "pending-00"
+    _resolve_all()
     app_logging.mark_application_session_clean(0)
 
 
@@ -188,39 +234,3 @@ def test_legacy_shared_markers_are_retired(monkeypatch, tmp_path) -> None:
     assert not legacy_state.exists()
     assert not legacy_pending.exists()
     app_logging.mark_application_session_clean(0)
-
-
-def test_windows_event_parser_keeps_only_matching_executable() -> None:
-    incident = app_logging.PreviousSessionIncident(
-        session_id="session",
-        started_at="2026-09-11T20:21:30+00:00",
-        last_seen_at="2026-09-11T20:21:40+00:00",
-        executable=r"C:\Projects\IED_Backup_Manager.exe",
-        pid=123,
-    )
-    xml = rb"""
-    <Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'>
-      <System>
-        <Provider Name='Application Error'/><EventID>1000</EventID>
-        <TimeCreated SystemTime='2026-09-11T20:21:40.000Z'/>
-      </System>
-      <EventData>
-        <Data Name='AppName'>IED_Backup_Manager.exe</Data>
-        <Data Name='ModuleName'>ucrtbase.dll</Data>
-        <Data Name='ExceptionCode'>c0000409</Data>
-        <Data Name='AppPath'>C:\Projects\IED_Backup_Manager.exe</Data>
-        <Data Name='IntegratorReportId'>report-id</Data>
-      </EventData>
-    </Event>
-    <Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'>
-      <System><Provider Name='Application Error'/><EventID>1000</EventID></System>
-      <EventData><Data Name='AppName'>Other.exe</Data></EventData>
-    </Event>
-    """
-
-    events = app_logging._parse_windows_events(xml, incident)
-
-    assert len(events) == 1
-    assert events[0].module == "ucrtbase.dll"
-    assert events[0].exception_code == "c0000409"
-    assert events[0].report_id == "report-id"

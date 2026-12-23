@@ -55,7 +55,9 @@ def prepare_demo(demo_dir: Path) -> ProjectStore:
         SharedSettings("NOME", "SOBRENOME", theme="dark", show_startup_instructions=False)
     )
 
-    def add(name: str, types: tuple[str, ...], source: Path, storage: Path) -> None:
+    def add(
+        name: str, types: tuple[str, ...], source: Path, storage: Path, active: bool = True
+    ) -> None:
         store.save_project(
             ProjectRecord(
                 name=name,
@@ -64,6 +66,7 @@ def prepare_demo(demo_dir: Path) -> ProjectStore:
                 his_path=storage / "HIS",
                 project_types=types,
                 software_versions={"ingeteam": "5.5.4"},
+                active=active,
             )
         )
 
@@ -105,6 +108,12 @@ def prepare_demo(demo_dir: Path) -> ProjectStore:
     missing = demo_dir / "Projetos" / "VAO-ZZZ"
     missing.mkdir()
     add("VAO-ZZZ", ("ingeteam",), missing, demo_dir / "Backups" / "VAO-ZZZ")
+
+    finished = demo_dir / "Projetos" / "SE-CCC"
+    storage = demo_dir / "Backups" / "SE-CCC"
+    for folder in (finished, storage / "ATU", storage / "HIS"):
+        folder.mkdir(parents=True)
+    add("SE-CCC", ("sel",), finished, storage, active=False)
     return store
 
 
@@ -150,7 +159,7 @@ def main() -> int:
     home = ProjectsWindow(store)
     home.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     home.show()
-    wait_until(app, lambda: len(home.statuses) == len(home.projects))
+    wait_until(app, lambda: bool(home.statuses) and not home.status_checker.running)
     home.table.selectRow(0)
     capture(app, home, output_dir / "pt-project-list.png")
     home.toggle_theme()

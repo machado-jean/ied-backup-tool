@@ -23,6 +23,7 @@ notes detalhadas, mas ajuda a entender a evolução técnica do projeto.
 
 | Versão | Marco | Entregas principais |
 | --- | --- | --- |
+| `v2.0.2` | Lista e avisos | Ordenação pelas colunas, projetos inativos fora da verificação, aviso de pasta sincronizada uma vez por projeto ou com arquivo acima de 100 MB, aviso de falha somente quando ela ocorreu e reinício por atualização sem alarme falso. |
 | `v2.0.1` | Gravação mais segura | Recusa do ZIP quando o arquivo muda depois da prévia, nova tentativa em bloqueios curtos do Windows, proteção do `ATU` em falha parcial e cópia de recuperação dos cadastros. |
 | `v2.0.0` | Lista central de projetos | Um só executável para vários projetos, com configuração central sem administrador, importação dos `config.json` existentes, status por cor com verificação periódica, atualização do executável pelo próprio programa e interface renovada. |
 | `v1.19.0` | Verificação de sincronismo com OneDrive | Aguarda, ao final do lote, que os arquivos gravados em ATU e HIS sincronizem com o OneDrive, por leitura local e sem login; alerta após 1 minuto e oferece abrir ATU quando fica pendente; agrupa acompanhantes SEL do mesmo projeto com comentários diferentes; mostra o aviso de pasta sincronizada somente ao gerar backups. |

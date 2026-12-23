@@ -26,7 +26,7 @@
 
 Aplicação Windows para padronizar backups de projetos de IED, mantendo um backup
 atual em `ATU`, histórico em `HIS` e nomes de arquivo consistentes para
-rastreabilidade técnica. Versão atual: `2.0.1`.
+rastreabilidade técnica. Versão atual: `2.0.2`.
 
 - Manual do executável: [docs/USO_EXECUTAVEL.md](docs/USO_EXECUTAVEL.md)
 - Ajuda operacional: [docs/HELP.md](docs/HELP.md)
@@ -116,7 +116,7 @@ interface pode ser alternada entre português e inglês a qualquer momento.
 
 - Interface gráfica para Windows com pré-visualização antes da execução.
 - Lista central de projetos (v2.0.0), sem administrador, com importação dos
-  `config.json` existentes.
+  `config.json` existentes, ordenação pelas colunas e projetos inativos.
 - Tela inicial de instruções com opção `Não exibir novamente`.
 - Interface em português e inglês, com preferência salva em `config.json`.
 - Tema claro/escuro com botão rápido; na primeira utilização acompanha o sistema
@@ -151,8 +151,8 @@ interface pode ser alternada entre português e inglês a qualquer momento.
   grandes.
 - Log diário local para diagnóstico de inicialização, prévia, backup e falhas.
 - Detecção de encerramento inesperado com marcador separado por sessão, validação
-  de UUID, PID, horário e caminho do executável e coleta consentida de eventos do
-  Windows, sem envio automático ou solicitação de UAC.
+  de UUID, PID, horário e caminho do executável e aviso somente quando houve erro
+  ou travamento real, sem envio de dados ou solicitação de UAC.
 - Cancelamento controlado antes de iniciar o próximo arquivo.
 - Botão `Ajuda` / `Help` apontando para a documentação operacional pública.
 - Indicador `©` com autoria, licença e link do repositório.

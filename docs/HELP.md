@@ -66,12 +66,16 @@ qualquer pasta sua e não precisa de permissão de administrador. Evite
   - Vermelha: pasta do projeto, `ATU` ou `HIS` não encontrada, ou configuração
     incompleta.
   - Cinza: verificação em andamento.
-- **Todos, Em dia, Pendentes, ATU mais atual e Com problema:** mostram quantos projetos há em cada
-  status e filtram a lista.
+- **Todos, Em dia, Pendentes, ATU mais atual, Com problema e Inativos:** mostram
+  quantos projetos há em cada grupo e filtram a lista.
 - **Último backup:** data do ZIP mais recente do projeto na pasta `ATU`.
 - **Pasta, ATU e HIS:** abrem a pasta correspondente no Explorador de Arquivos.
   O caminho e o motivo do status do projeto selecionado aparecem abaixo da lista.
 - **Duplicar:** cria um projeto com os ajustes de outro.
+- **Desativar:** mantém o registro de um projeto encerrado, com pasta, `ATU`, `HIS`
+  e ajustes. O programa deixa de verificar suas pastas, e ele aparece com o nome em
+  cinza, no fim da ordem por status e no filtro **Inativos**. Os atalhos e o botão
+  **Abrir** continuam funcionando. Para voltar, clique em **Reativar**.
 - **Remover da lista:** apaga somente o cadastro e seus ajustes. Os arquivos do
   projeto, `ATU` e `HIS` não são alterados.
 - **Seus dados:** nome e sobrenome usados em todos os projetos.
@@ -93,6 +97,12 @@ compartilhada, confirme antes se outra pessoa ainda usa o arquivo.
 Os status são verificados ao abrir o programa, ao voltar para a lista e a cada 2
 minutos com ela aberta. Para verificar na hora, use **Atualizar** ou F5. O horário da
 última verificação aparece à direita dos filtros.
+
+Clique no título `Status`, `Projeto` ou `Último backup` para ordenar: o primeiro
+clique é crescente, o segundo decrescente e o terceiro volta à ordem padrão. Uma
+coluna ordena por vez. A ordem padrão começa pelos projetos com problema, seguidos
+de ATU mais atual, pendentes, em dia e inativos, com ordem alfabética em cada grupo.
+Projetos sem a informação ficam no fim, e a escolha é lembrada.
 
 O status compara nomes e datas, sem abrir os arquivos. A prévia continua sendo a
 conferência completa, inclusive de conflitos de SHA256.
@@ -339,7 +349,8 @@ candidatos para exclusão.
 - Pastas sincronizadas por OneDrive, SharePoint ou similares podem atrasar ou
   bloquear arquivos enquanto a sincronização está em andamento. Quando ATU ou
   HIS estão numa dessas pastas, o aviso "Pasta sincronizada detectada" aparece
-  ao clicar em **Gerar backups**, não ao salvar as configurações.
+  ao clicar em **Gerar backups**: uma vez por projeto e sempre que o backup
+  tiver arquivo com mais de 100 MB. Ele fecha com `OK` ou sozinho, em 15 segundos.
 - Arquivos abertos nos softwares de engenharia podem ficar bloqueados pelo
   Windows.
 - O projeto sempre é identificado pelo texto antes do primeiro sublinhado
@@ -382,11 +393,11 @@ O aplicativo mantém um marcador separado para cada sessão. UUID, PID, horário
 início e caminho do executável distinguem cópias abertas simultaneamente. Uma
 instância ainda ativa ou aberta em outro caminho não gera alerta na cópia atual.
 Se uma sessão do mesmo caminho deixar de existir sem registrar saída normal, a
-próxima abertura mostra também o local daquela execução e pede consentimento
-antes de consultar o log Application do Windows. Se autorizado, copia para o log
-local somente eventos 1000/1001 próximos do horário e filtrados pelo executável.
-A consulta não exige UAC, não acessa dumps e não envia dados automaticamente.
-Responder `Não` impede a consulta e encerra o aviso daquele incidente.
+próxima abertura verifica sozinha se houve um erro: no log do programa e nos
+eventos 1000 (falha) e 1002 (travamento) do Windows daquele mesmo processo. Só
+quando encontra um erro o programa avisa e oferece abrir a pasta dos logs. Se o
+computador foi desligado ou o programa foi encerrado à força, nada aparece. A
+consulta não exige UAC, não acessa dumps e não envia dados.
 
 Sessões encerradas normalmente são removidas imediatamente. Pendências já
 tratadas também são removidas; as demais expiram após 30 dias e são limitadas a

@@ -78,6 +78,8 @@ class SharedSettings:
     language: str = DEFAULT_LANGUAGE
     theme: str | None = None
     show_startup_instructions: bool = True
+    sort_column: str = ""
+    sort_descending: bool = False
 
     @property
     def has_identity(self) -> bool:
@@ -98,7 +100,9 @@ class ProjectRecord:
     software_versions: dict[str, str] = field(default_factory=dict)
     history_cleanup: HistoryCleanupConfig = HistoryCleanupConfig()
     verify_onedrive_sync: bool = True
+    synced_folder_notified: bool = False
     last_opened: str = ""
+    active: bool = True
     project_id: str = field(default_factory=lambda: uuid.uuid4().hex)
 
     @property
@@ -148,6 +152,8 @@ class ProjectStore:
             show_startup_instructions=(
                 show_instructions if isinstance(show_instructions, bool) else True
             ),
+            sort_column=_text(raw.get("sort_column")),
+            sort_descending=raw.get("sort_descending") is True,
         )
 
     def save_settings(self, settings: SharedSettings) -> None:
@@ -158,6 +164,8 @@ class ProjectStore:
             "sobrenome": settings.last_name,
             "language": settings.language,
             "show_startup_instructions": settings.show_startup_instructions,
+            "sort_column": settings.sort_column,
+            "sort_descending": settings.sort_descending,
         }
         if settings.theme is not None:
             payload["theme"] = settings.theme
@@ -298,19 +306,22 @@ class ProjectConfigStore:
             show_startup_instructions=settings.show_startup_instructions,
             history_cleanup=project.history_cleanup,
             verify_onedrive_sync=project.verify_onedrive_sync,
+            synced_folder_notified=project.synced_folder_notified,
         )
 
     def save(self, config: AppConfig) -> None:
         """Split the configuration back into its shared and project parts."""
 
-        settings = SharedSettings(
+        current = self.store.load_settings()
+        settings = replace(
+            current,
             first_name=config.collaborator_first_name,
             last_name=config.collaborator_last_name,
             language=config.language,
             theme=config.theme,
             show_startup_instructions=config.show_startup_instructions,
         )
-        if settings != self.store.load_settings():
+        if settings != current:
             self.store.save_settings(settings)
         self.save_project(_apply_config(self.project, config))
 
@@ -461,6 +472,7 @@ def _record_from_json(raw: Any, project_id: str) -> ProjectRecord:
             name=name,
             project_dir=Path(project_dir),
             last_opened=_text(raw.get("last_opened")),
+            active=raw.get("active") is not False,
             project_id=project_id,
         ),
         config,
@@ -482,7 +494,9 @@ def _record_to_json(project: ProjectRecord) -> dict[str, Any]:
         "software_versions": project.software_versions,
         "history_cleanup": {"retention_days": project.history_cleanup.retention_days},
         "verify_onedrive_sync": project.verify_onedrive_sync,
+        "synced_folder_notified": project.synced_folder_notified,
         "last_opened": project.last_opened,
+        "active": project.active,
     }
 
 
@@ -497,6 +511,7 @@ def _apply_config(project: ProjectRecord, config: AppConfig) -> ProjectRecord:
         software_versions=dict(config.software_versions or {}),
         history_cleanup=config.history_cleanup,
         verify_onedrive_sync=config.verify_onedrive_sync,
+        synced_folder_notified=config.synced_folder_notified,
     )
 
 
