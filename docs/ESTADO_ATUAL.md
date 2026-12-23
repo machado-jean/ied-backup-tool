@@ -100,6 +100,18 @@ A troca do executável foi testada localmente, com um servidor simulado. A prime
 atualização real pelo GitHub só será possível na versão seguinte à 2.0.0, inclusive
 o comportamento com antivírus corporativo.
 
+## Correções ainda não publicadas
+
+Entram na próxima versão, com testes automatizados e sem teste do mantenedor:
+
+- o ZIP novo é recusado se o arquivo mudou depois da prévia;
+- bloqueios curtos de antivírus, indexador ou OneDrive são repetidos por até cerca de
+  1,5 segundo;
+- sobras temporárias bloqueadas não transformam um backup gravado em falha;
+- uma falha depois que o backup anterior chegou ao `HIS` não deixa o `ATU` vazio;
+- `config.json` e cadastros são gravados por substituição, e cada cadastro tem uma cópia
+  `.bak`, usada se o original estiver danificado.
+
 ## Próxima prioridade conhecida
 
 O roadmap ativo aponta **v1.20.0 — novos tipos de IED**. Um novo tipo somente

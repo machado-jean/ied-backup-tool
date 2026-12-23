@@ -15,6 +15,7 @@ from src.core.backup_models import (
     BackupPlan,
     BackupResult,
 )
+from src.core.integrity import ensure_zip_matches_info
 from src.core.progress import CancellationCallback, ProgressCallback
 from src.core.project_types.base import ProjectType
 from src.core.project_types.registry import DEFAULT_PROJECT_TYPE
@@ -73,7 +74,7 @@ def execute_backup_plan(
             source_files=plan.source_files,
         )
 
-    with tempfile.TemporaryDirectory(prefix="ied-backup-") as staging:
+    with _staging_folder("ied-backup-") as staging:
         staged_zip = create_backup_zip(
             plan.source_files or (plan.source_file,),
             plan.backup_name,
@@ -81,6 +82,7 @@ def execute_backup_plan(
             backup_info_text=plan.backup_info_text,
             progress_callback=progress_callback,
         )
+        ensure_zip_matches_info(staged_zip, plan.backup_info_text)
         _raise_if_canceled(cancellation_callback)
         final_path = update_storage(
             new_backup=staged_zip,
@@ -134,7 +136,7 @@ def archive_history_backup(
             source_files=list(files_to_zip),
             detected_versions=None,
         )
-    with tempfile.TemporaryDirectory(prefix="ied-backup-history-") as staging:
+    with _staging_folder("ied-backup-history-") as staging:
         staged_zip = create_backup_zip(
             files_to_zip,
             backup_name,
@@ -142,12 +144,19 @@ def archive_history_backup(
             backup_info_text=backup_info_text,
             progress_callback=progress_callback,
         )
+        ensure_zip_matches_info(staged_zip, backup_info_text)
         _raise_if_canceled(cancellation_callback)
         return place_staged_backup(
             staged_zip,
             destination,
             progress_callback=progress_callback,
         )
+
+
+def _staging_folder(prefix: str) -> tempfile.TemporaryDirectory[str]:
+    """A leftover locked by antivirus must not turn a stored backup into a failure."""
+
+    return tempfile.TemporaryDirectory(prefix=prefix, ignore_cleanup_errors=True)
 
 
 def _raise_if_canceled(cancellation_callback: CancellationCallback | None) -> None:

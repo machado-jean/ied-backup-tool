@@ -1,8 +1,10 @@
+import os
 from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
 
+from src.core import storage
 from src.core.storage import (
     StorageError,
     find_atu_duplicates,
@@ -443,3 +445,119 @@ def read_zip_payload(path: Path) -> str:
     with ZipFile(path) as archive:
         return archive.read("payload.txt").decode("utf-8")
 
+
+
+def test_atu_keeps_the_new_backup_once_the_previous_one_reached_his(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    atu = tmp_path / "ATU"
+    his = tmp_path / "HIS"
+    atu.mkdir()
+    current = atu / "DIGSI5-V10.00_SE-BBB_2026-06-12_17h39_COLABORADOR EXEMPLO_DEV.zip"
+    create_zip(current, "current")
+    new = tmp_path / "DIGSI5-V10.00_SE-BBB_2026-06-15_09h10_COLABORADOR EXEMPLO_DEV.zip"
+    create_zip(new, "new")
+
+    def archive_then_fail(path, his_path, **_kwargs):
+        path.rename(his_path / path.name)
+        raise StorageError("failed after moving")
+
+    monkeypatch.setattr("src.core.storage.move_to_history", archive_then_fail)
+
+    with pytest.raises(StorageError, match="failed after moving"):
+        update_storage(new_backup=new, atu_path=atu, his_path=his)
+
+    assert read_zip_payload(atu / new.name) == "new"
+    assert read_zip_payload(his / current.name) == "current"
+
+
+def test_short_lock_does_not_fail_the_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    new = tmp_path / "DIGSI5-V10.00_SE-BBB_2026-06-15_09h10_COLABORADOR EXEMPLO_DEV.zip"
+    create_zip(new, "new")
+    real_replace = os.replace
+    attempts = []
+
+    def locked_twice(source, target):
+        attempts.append(target)
+        if len(attempts) < 3:
+            raise PermissionError("scanned by antivirus")
+        real_replace(source, target)
+
+    monkeypatch.setattr("os.replace", locked_twice)
+    monkeypatch.setattr("time.sleep", lambda _seconds: None)
+
+    stored = update_storage(new_backup=new, atu_path=tmp_path / "ATU", his_path=tmp_path / "HIS")
+
+    assert read_zip_payload(stored) == "new"
+    assert not (tmp_path / "IED-QUARENTENA").exists()
+
+
+def test_locked_staging_file_does_not_discard_a_stored_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    new = tmp_path / "DIGSI5-V10.00_SE-BBB_2026-06-15_09h10_COLABORADOR EXEMPLO_DEV.zip"
+    create_zip(new, "new")
+    real_unlink = Path.unlink
+
+    def locked(self, missing_ok=False):
+        if self == new:
+            raise PermissionError("scanned by antivirus")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", locked)
+
+    stored = update_storage(new_backup=new, atu_path=tmp_path / "ATU", his_path=tmp_path / "HIS")
+
+    assert read_zip_payload(stored) == "new"
+
+
+def test_partial_archive_names_what_is_still_in_atu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    atu = tmp_path / "ATU"
+    his = tmp_path / "HIS"
+    atu.mkdir()
+    first = atu / "DIGSI5-V10.00_SE-BBB_2026-06-12_17h39_COLABORADOR EXEMPLO_DEV.zip"
+    second = atu / "PCM600-V2.10_SE-BBB_2026-06-12_17h40_COLABORADOR EXEMPLO_DEV.zip"
+    new = tmp_path / "SEL-V1.0_SE-BBB_2026-06-15_09h10_COLABORADOR EXEMPLO_DEV.zip"
+    for path in (first, second, new):
+        create_zip(path, path.name)
+    real_move = storage.move_to_history
+
+    def fail_second(path, his_path, **kwargs):
+        if path.name == second.name:
+            raise StorageError("history unavailable.")
+        return real_move(path, his_path, **kwargs)
+
+    monkeypatch.setattr(storage, "move_to_history", fail_second)
+
+    with pytest.raises(StorageError, match="falta arquivar: PCM600"):
+        update_storage(
+            new_backup=new,
+            atu_path=atu,
+            his_path=his,
+            additional_current_backups=(first, second),
+        )
+
+    assert (atu / new.name).exists()
+    assert second.exists()
+    assert (his / first.name).exists()
+
+
+def test_locked_quarantine_folder_does_not_fail_a_stored_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "IED-QUARENTENA").mkdir()
+    new = tmp_path / "DIGSI5-V10.00_SE-BBB_2026-06-15_09h10_COLABORADOR EXEMPLO_DEV.zip"
+    create_zip(new, "new")
+
+    def locked(_self):
+        raise PermissionError("held by OneDrive")
+
+    monkeypatch.setattr(Path, "rmdir", locked)
+
+    stored = update_storage(new_backup=new, atu_path=tmp_path / "ATU", his_path=tmp_path / "HIS")
+
+    assert read_zip_payload(stored) == "new"

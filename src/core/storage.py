@@ -7,7 +7,6 @@ HIS stores older backups and prevents technical duplicates based on
 
 from __future__ import annotations
 
-import os
 import re
 import tempfile
 import zipfile
@@ -15,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from src.core.file_ops import delete_file, discard_file, replace_file
 from src.core.naming import build_backup_name, compact_collaborator_name, format_technical_timestamp
 from src.core.progress import ProgressCallback, copy_stream_with_progress
 
@@ -118,7 +118,7 @@ def update_storage(
     if current is not None:
         # A staged older backup must never replace a newer current backup.
         if current.timestamp > new_info.timestamp:
-            new_backup.unlink(missing_ok=True)
+            discard_file(new_backup)
             raise StorageError("Ja existe um backup mais recente em ATU.")
         # Same technical identity means the current backup already exists.
         if current.identity == new_info.identity:
@@ -130,72 +130,78 @@ def update_storage(
                     his_path,
                     progress_callback=progress_callback,
                 )
-            new_backup.unlink(missing_ok=True)
+            discard_file(new_backup)
             cleanup_quarantine_for_successful_backup(current.path)
             return current.path
         destination = atu_path / new_backup.name
         if destination.exists():
-            new_backup.unlink(missing_ok=True)
+            discard_file(new_backup)
             raise StorageError(f"Ja existe um backup no destino: {destination}")
 
-        prepared_backup = _copy_to_destination_temp(
-            new_backup,
-            destination,
-            phase="copy_current",
-            progress_callback=progress_callback,
+        return _publish_and_archive(
+            new_backup, destination, archive_targets, his_path, progress_callback
         )
-        try:
-            os.replace(prepared_backup, destination)
-            validate_backup_zip(destination)
-            try:
-                for archive_target in archive_targets:
-                    move_to_history(
-                        archive_target,
-                        his_path,
-                        progress_callback=progress_callback,
-                    )
-            except Exception:
-                destination.unlink(missing_ok=True)
-                raise
-            new_backup.unlink()
-            cleanup_quarantine_for_successful_backup(destination)
-            return destination
-        except Exception:
-            prepared_backup.unlink(missing_ok=True)
-            raise
 
     destination = atu_path / new_backup.name
     if archive_targets:
         if destination.exists():
-            new_backup.unlink(missing_ok=True)
+            discard_file(new_backup)
             raise StorageError(f"Ja existe um backup no destino: {destination}")
-        prepared_backup = _copy_to_destination_temp(
-            new_backup,
-            destination,
-            phase="copy_current",
-            progress_callback=progress_callback,
+        return _publish_and_archive(
+            new_backup, destination, archive_targets, his_path, progress_callback
         )
-        try:
-            os.replace(prepared_backup, destination)
-            validate_backup_zip(destination)
-            for archive_target in archive_targets:
-                move_to_history(
-                    archive_target,
-                    his_path,
-                    progress_callback=progress_callback,
-                )
-            new_backup.unlink()
-            cleanup_quarantine_for_successful_backup(destination)
-            return destination
-        except Exception:
-            prepared_backup.unlink(missing_ok=True)
-            destination.unlink(missing_ok=True)
-            raise
     if new_backup.resolve() != destination.resolve():
         place_staged_backup(new_backup, destination, progress_callback=progress_callback)
     validate_backup_zip(destination)
     cleanup_quarantine_for_successful_backup(destination)
     return destination
+
+
+def _publish_and_archive(
+    new_backup: Path,
+    destination: Path,
+    archive_targets: tuple[Path, ...],
+    his_path: Path,
+    progress_callback: ProgressCallback | None,
+) -> Path:
+    """Put the new backup in ATU, then archive the ones it replaces."""
+
+    prepared_backup = _copy_to_destination_temp(
+        new_backup,
+        destination,
+        phase="copy_current",
+        progress_callback=progress_callback,
+    )
+    try:
+        replace_file(prepared_backup, destination)
+        validate_backup_zip(destination)
+        for archive_target in archive_targets:
+            move_to_history(archive_target, his_path, progress_callback=progress_callback)
+    except Exception as exc:
+        discard_file(prepared_backup)
+        remaining = [target.name for target in archive_targets if target.exists()]
+        # Undo only while every previous backup is still in ATU. Once one of them
+        # reached HIS, removing the new file could leave ATU without a backup.
+        if len(remaining) == len(archive_targets):
+            _undo_publication(destination)
+        elif remaining:
+            raise StorageError(
+                f"{exc} O backup novo ficou em ATU, mas falta arquivar: {', '.join(remaining)}"
+            ) from exc
+        raise
+    discard_file(new_backup)
+    cleanup_quarantine_for_successful_backup(destination)
+    return destination
+
+
+def _undo_publication(destination: Path) -> None:
+    """Remove the new backup without hiding the error that caused the undo."""
+
+    try:
+        if destination.exists():
+            delete_file(destination)
+    except OSError:
+        pass
 
 
 def find_current_backup(atu_path: Path, key: str) -> BackupFileInfo | None:
@@ -322,7 +328,7 @@ def move_to_history(
         destination = his_path / path.name
     if destination.exists():
         validate_backup_zip(destination)
-        path.unlink()
+        delete_file(path)
         return destination
     moved = _move_inheriting_destination_acl(
         path,
@@ -367,10 +373,8 @@ def place_staged_backup(
         progress_callback=progress_callback,
     )
     try:
-        os.replace(temp_path, destination)
+        replace_file(temp_path, destination)
         validate_backup_zip(destination)
-        source.unlink()
-        cleanup_quarantine_for_successful_backup(destination)
     except Exception as exc:
         quarantined_paths = []
         if temp_path.exists():
@@ -399,6 +403,8 @@ def place_staged_backup(
                 + ", ".join(str(path) for path in quarantined_paths)
             ) from exc
         raise
+    discard_file(source)
+    cleanup_quarantine_for_successful_backup(destination)
     return destination
 
 
@@ -478,8 +484,8 @@ def _move_inheriting_destination_acl(
                     phase=phase,
                     progress_callback=progress_callback,
                 )
-        os.replace(temp_path, destination)
-        source.unlink()
+        replace_file(temp_path, destination)
+        delete_file(source)
     except Exception as exc:
         quarantined_paths = []
         if temp_path.exists():
@@ -524,7 +530,7 @@ def quarantine_file(
     quarantine_root.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     target = _unique_quarantine_path(quarantine_root / f"{timestamp}_{path.name}")
-    os.replace(path, target)
+    replace_file(path, target)
     note_path = target.with_suffix(target.suffix + ".txt")
     lines = [
         "IED Backup Manager - Quarentena",
@@ -579,10 +585,14 @@ def cleanup_quarantine_for_successful_backup(successful_backup: Path) -> list[Pa
             continue
 
         quarantined_path = Path(quarantined_path_text)
-        if quarantined_path.exists():
-            quarantined_path.unlink()
-            removed.append(quarantined_path)
-        note_path.unlink(missing_ok=True)
+        try:
+            if quarantined_path.exists():
+                quarantined_path.unlink()
+                removed.append(quarantined_path)
+            note_path.unlink(missing_ok=True)
+        except OSError:
+            # Cleaning old leftovers must not fail a backup that is already stored.
+            continue
         removed.append(note_path)
 
     _remove_empty_quarantine_folder(quarantine_root)
@@ -615,9 +625,8 @@ def _remove_empty_quarantine_folder(quarantine_root: Path) -> None:
     """Delete the quarantine folder only when there is nothing left inside."""
 
     try:
-        next(quarantine_root.iterdir())
-    except StopIteration:
-        quarantine_root.rmdir()
+        if not any(quarantine_root.iterdir()):
+            quarantine_root.rmdir()
     except OSError:
         return
 

@@ -650,3 +650,29 @@ def read_plain_zip(path: Path) -> str:
         return archive.read("payload.txt").decode("utf-8")
 
 
+
+
+@pytest.mark.parametrize("moment", ["current", "history"])
+def test_file_changed_after_preview_is_not_stored(tmp_path: Path, moment: str) -> None:
+    project_dir = tmp_path / "BKPs"
+    atu = tmp_path / "IED-ATU"
+    his = tmp_path / "IED-HIS"
+    project_dir.mkdir()
+    older = create_dz5(project_dir / "SE-AAA_1.dz5", datetime(2026, 5, 25, 12, 18))
+    newer = create_dz5(project_dir / "SE-AAA_2.dz5", datetime(2026, 5, 25, 17, 19))
+    plans = plan_all_backups(
+        project_dir=project_dir,
+        atu_path=atu,
+        his_path=his,
+        collaborator="COLABORADOR EXEMPLO",
+        stage=BackupStage.DEV,
+    )
+    changed = newer if moment == "current" else older
+    [plan] = [item for item in plans if item.source_file == changed]
+    with ZipFile(changed, "a") as archive:
+        archive.writestr("saved-after-preview.txt", "new content")
+
+    with pytest.raises(RuntimeError, match="mudou depois da previa"):
+        execute_backup_plan(plan=plan, atu_path=atu, his_path=his)
+
+    assert not list(atu.glob("*")) and not list(his.glob("*"))
