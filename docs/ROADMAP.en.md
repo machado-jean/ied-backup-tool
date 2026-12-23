@@ -15,6 +15,7 @@ discarded decisions.
 
 | Version | Milestone | Main deliveries |
 | --- | --- | --- |
+| `v2.0.1` | Safer writes | Refuses the ZIP when its source changes after the preview, retries short Windows locks, protects `ATU` on partial failures, and keeps a recovery copy of registrations. |
 | `v2.0.0` | Central project list | One executable for several projects, with central settings and no administrator rights, import of existing `config.json` files, color status with periodic checks, in-app executable update, and a renewed interface. |
 | `v1.19.0` | OneDrive sync verification | At the end of a batch, waits for the files written to ATU and HIS to sync with OneDrive, through local reads and without sign-in; warns after 1 minute and offers to open ATU when sync is pending; groups SEL companions from the same project with different comments; shows the synced-folder warning only when generating backups. |
 | `v1.18.2` | Related-file timestamps and visual polish | Uses the newest modification time among every file included in a backup, fixes the HIS Cleanup retention selector, and simplifies download badges. |
