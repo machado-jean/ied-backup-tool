@@ -26,7 +26,7 @@
 
 Aplicação Windows para padronizar backups de projetos de IED, mantendo um backup
 atual em `ATU`, histórico em `HIS` e nomes de arquivo consistentes para
-rastreabilidade técnica. Versão atual: `2.0.0`.
+rastreabilidade técnica. Versão atual: `2.0.1`.
 
 - Manual do executável: [docs/USO_EXECUTAVEL.md](docs/USO_EXECUTAVEL.md)
 - Ajuda operacional: [docs/HELP.md](docs/HELP.md)

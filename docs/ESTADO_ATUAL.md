@@ -2,19 +2,20 @@
 
 [Português](ESTADO_ATUAL.md) | [English](CURRENT_STATE.en.md)
 
-Atualizado em: **22 de dezembro de 2026**.
+Atualizado em: **23 de dezembro de 2026**.
 
 ## Produto vigente
 
 - aplicação: IED Backup Manager;
 - versão publicada: **2.0.0**;
+- versão pronta para publicar, em `src/version.py`: **2.0.1**;
 - branch principal: `master`;
 - plataforma: Windows 10/11;
 - runtime de desenvolvimento/CI: Python 3.13;
 - GUI: PySide6;
 - distribuição: executável único `IED_Backup_Manager.exe` por PyInstaller.
 
-O README descreve v2.0.0 como a versão atual. O histórico dos marcos e
+O README descreve v2.0.1 como a versão atual. O histórico dos marcos e
 as funções implementadas estão em `PLANO_MELHORIAS.md` e nas releases do GitHub.
 
 ## Capacidades consolidadas
@@ -44,10 +45,10 @@ O núcleo está em `src/core/`, os adaptadores em
 
 ## Última validação observada
 
-Em 22 de dezembro de 2026, na v2.0.0:
+Em 23 de dezembro de 2026, na v2.0.1:
 
 - `python -m ruff check .`: aprovado;
-- `python -m pytest`: **272 testes aprovados** em Python 3.13;
+- `python -m pytest`: **309 testes aprovados** em Python 3.13;
 - `git diff --check`: aprovado.
 
 A versão **1.19.0** acrescenta a verificação de sincronismo com o OneDrive
@@ -100,9 +101,9 @@ A troca do executável foi testada localmente, com um servidor simulado. A prime
 atualização real pelo GitHub só será possível na versão seguinte à 2.0.0, inclusive
 o comportamento com antivírus corporativo.
 
-## Correções ainda não publicadas
+## Versão 2.0.1
 
-Entram na próxima versão, com testes automatizados e sem teste do mantenedor:
+O mantenedor testou o beta `2.0.1-beta.1` e relatou que funcionou. A versão traz:
 
 - o ZIP novo é recusado se o arquivo mudou depois da prévia;
 - bloqueios curtos de antivírus, indexador ou OneDrive são repetidos por até cerca de

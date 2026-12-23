@@ -2,11 +2,12 @@
 
 [Português](ESTADO_ATUAL.md) | [English](CURRENT_STATE.en.md)
 
-Updated: **22 December 2026**.
+Updated: **23 December 2026**.
 
 - published version: **2.0.0**, which implements the central project list
   ([ADR 011](decisions/011-central-project-list.md)) and the in-app update
   ([ADR 012](decisions/012-self-update-with-consent.md));
+- version ready to publish: **2.0.1**;
 - primary branch: `master`;
 - platform: Windows 10/11;
 - development and CI runtime: Python 3.13;
@@ -68,11 +69,13 @@ Release contains `IED_Backup_Manager.exe` (SHA256 `97f16e6c…c218`),
 `SHA256SUMS.txt`, matching the local build hashes. The maintainer tested the
 update from v1.18.2: the new-version notice and the v1.19.0 download worked.
 
-**Fixes not released yet** (automated tests only): a new ZIP is refused when its source
-changed after the preview; short file locks are retried for about 1.5 seconds; locked
-temporary leftovers no longer turn a stored backup into a failure; a failure after the
-previous backup reached `HIS` no longer empties `ATU`; and settings are written by
-replacement, with a `.bak` copy of each registration used when the original is damaged.
+**v2.0.1**, on 23 December 2026, passed Ruff and all **309 Pytest tests**, and the
+maintainer reported that beta `2.0.1-beta.1` worked. In this version, a new ZIP is
+refused when its source changed after the preview; short file locks are retried for
+about 1.5 seconds; locked temporary leftovers no longer turn a stored backup into a
+failure; a failure after the previous backup reached `HIS` no longer empties `ATU`; and
+settings are written by replacement, with a `.bak` copy of each registration used when
+the original is damaged.
 
 Restart by checking the worktree, reading `AGENTS.md`, the roadmap and relevant
 ADRs, then running Ruff and Pytest. Code signing remains paused; operational
