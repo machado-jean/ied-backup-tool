@@ -7,8 +7,7 @@ Atualizado em: **22 de dezembro de 2026**.
 ## Produto vigente
 
 - aplicação: IED Backup Manager;
-- versão publicada: **1.19.0**;
-- versão pronta para publicar, em `src/version.py`: **2.0.0**;
+- versão publicada: **2.0.0**;
 - branch principal: `master`;
 - plataforma: Windows 10/11;
 - runtime de desenvolvimento/CI: Python 3.13;
@@ -45,10 +44,10 @@ O núcleo está em `src/core/`, os adaptadores em
 
 ## Última validação observada
 
-Em 16 de dezembro de 2026:
+Em 22 de dezembro de 2026, na v2.0.0:
 
 - `python -m ruff check .`: aprovado;
-- `python -m pytest`: **207 testes aprovados** em Python 3.13;
+- `python -m pytest`: **272 testes aprovados** em Python 3.13;
 - `git diff --check`: aprovado.
 
 A versão **1.19.0** acrescenta a verificação de sincronismo com o OneDrive
@@ -91,13 +90,17 @@ automatizados.
 O release local foi gerado por `scripts/release.ps1`, com hashes e assets verificados.
 O smoke test isolado abriu e fechou com código zero na lista e no modo original.
 
+A **v2.0.0** foi publicada em 22 de dezembro de 2026 (horário de Brasília) pelo
+publicador controlado: commit `99c5f3b`, tag `v2.0.0`, CI de `master` e da tag
+aprovados. O GitHub Release contém `IED_Backup_Manager.exe` (SHA256
+`89255724…c2d6`), `IED_Backup_Manager_Diagnostics_Tool.zip` (SHA256
+`1e39b1df…fcfa`) e `SHA256SUMS.txt`, com hashes iguais aos do build local.
+
 A troca do executável foi testada localmente, com um servidor simulado. A primeira
 atualização real pelo GitHub só será possível na versão seguinte à 2.0.0, inclusive
 o comportamento com antivírus corporativo.
 
 ## Próxima prioridade conhecida
-
-Publicar a v2.0.0 pelo publicador controlado. Depois dela:
 
 O roadmap ativo aponta **v1.20.0 — novos tipos de IED**. Um novo tipo somente
 deve ser iniciado quando existir amostra limpa/sanitizada ou descrição técnica

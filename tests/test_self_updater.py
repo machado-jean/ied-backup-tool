@@ -96,8 +96,12 @@ def test_failed_swap_restores_the_current_executable(executable) -> None:
     assert executable.read_bytes() == b"old version"
 
 
-def test_blocked_start_is_reported_as_an_update_error(executable) -> None:
-    # Not a valid program: Windows refuses to start it, as an antivirus would.
+def test_blocked_start_is_reported_as_an_update_error(executable, monkeypatch) -> None:
+    # Starting an invalid program for real would open a Windows error window.
+    def blocked(*_args, **_kwargs):
+        raise PermissionError("blocked by policy")
+
+    monkeypatch.setattr(self_updater.subprocess, "Popen", blocked)
     with pytest.raises(UpdateInstallError):
         start_updated(executable, [], self_updater.new_token())
 

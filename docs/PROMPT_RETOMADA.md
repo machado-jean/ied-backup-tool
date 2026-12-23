@@ -14,6 +14,7 @@ repositório.
 
 1. Leia integralmente:
    - AGENTS.md
+   - CLAUDE.md
    - docs/README.md
    - docs/ESTADO_ATUAL.md
    - docs/ARQUITETURA.md

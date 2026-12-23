@@ -13,6 +13,7 @@ Before changing any file, perform a read-only discovery pass of the repository.
 
 1. Read in full:
    - AGENTS.md
+   - CLAUDE.md
    - docs/README.en.md
    - docs/CURRENT_STATE.en.md
    - docs/ARCHITECTURE.en.md
