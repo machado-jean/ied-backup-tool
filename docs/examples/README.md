@@ -48,17 +48,16 @@ them as technical reference for real vendor file formats.
 
 ## Reproducible Screenshots
 
-Documentation screenshots must use a temporary sanitized workspace with generic
-paths, names, and projects. After preparing that workspace and its local
-`config.json`, regenerate every image with:
+Documentation screenshots use a temporary sanitized project list, created by the
+script from these examples in a new folder. Regenerate every image with:
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.capture_documentation_screenshots `
-  --project-dir "C:\IED-Backup-Manager-Demo" `
+  --demo-dir "C:\Users\Public\IED-Demo" `
   --output-dir ".\docs\images"
 ```
 
 The generator captures the real Qt widgets in Portuguese and English, including
-dark/light themes, settings, startup instructions, and controlled `HIS` cleanup.
-Do not capture a personal desktop or a workspace path containing a real user,
+dark/light themes, project list, project form, startup instructions, and controlled `HIS` cleanup.
+Delete the demo folder afterwards. Do not capture a personal desktop or a workspace path containing a real user,
 customer, project, or company name.

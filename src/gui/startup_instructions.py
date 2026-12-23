@@ -18,13 +18,41 @@ from src.core.i18n import DEFAULT_LANGUAGE
 from src.gui.language_button import configure_language_button
 from src.gui.resources import language_flag_path
 
+NAMING_RULES_START = {
+    "pt_BR": "<p><b>Regras para nome dos arquivos:</b></p>",
+    "en_US": "<p><b>File naming rules:</b></p>",
+}
+CENTRAL_INTRODUCTION = {
+    "pt_BR": """
+    <p>Cadastre cada projeto uma vez e abra-o pela lista. O executável pode ficar
+    em qualquer pasta sua; não é preciso copiá-lo para a pasta do projeto.</p>
+    <ul>
+      <li><b>Novo projeto:</b> informe a pasta de trabalho e as pastas ATU e HIS.</li>
+      <li><b>Localizar existentes:</b> procura no computador ou em uma pasta os
+      projetos que já têm <code>config.json</code>. Os arquivos originais são mantidos.</li>
+    </ul>
+    """,
+    "en_US": """
+    <p>Register each project once and open it from the list. The executable can stay
+    in any folder of yours; there is no need to copy it to the project folder.</p>
+    <ul>
+      <li><b>New project:</b> choose the working folder and the ATU and HIS folders.</li>
+      <li><b>Find existing:</b> searches the computer or a folder for projects that
+      already have a <code>config.json</code>. The original files are kept.</li>
+    </ul>
+    """,
+}
+
 
 class StartupInstructionsDialog(QDialog):
     """Instruction dialog shown when the application starts."""
 
-    def __init__(self, *, language: str = DEFAULT_LANGUAGE, parent=None) -> None:
+    def __init__(
+        self, *, language: str = DEFAULT_LANGUAGE, central: bool = False, parent=None
+    ) -> None:
         super().__init__(parent)
         self.language = language
+        self.central = central
         self.do_not_show_again = False
         self.setMinimumWidth(700)
 
@@ -65,7 +93,12 @@ class StartupInstructionsDialog(QDialog):
         texts = self._texts(self.language)
         self.setWindowTitle(texts["title"])
         self.title_label.setText(f"<h2>{texts['title']}</h2>")
-        self.body_label.setText(texts["body"])
+        body = texts["body"]
+        if self.central:
+            # Naming rules are the same; only where the project folder comes from changes.
+            rules = body[body.index(NAMING_RULES_START[self.language]) :]
+            body = CENTRAL_INTRODUCTION[self.language] + rules
+        self.body_label.setText(body)
         self.checkbox.setText(texts["do_not_show_again"])
         self.language_button.setIcon(QIcon(str(language_flag_path(self.language))))
         self.language_button.setToolTip(texts["language_tooltip"])

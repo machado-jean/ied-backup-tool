@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -39,11 +40,13 @@ class HistoryCleanupWindow(QDialog):
         *,
         config_path: Path,
         config: AppConfig,
+        save_action: Callable[[AppConfig], None] | None = None,
         language: str = DEFAULT_LANGUAGE,
         parent=None,
     ) -> None:
         super().__init__(parent)
         self.config_path = config_path
+        self.save_action = save_action
         self.config = config
         self.language = language
         self.candidates: list[HistoryCleanupCandidate] = []
@@ -89,6 +92,8 @@ class HistoryCleanupWindow(QDialog):
             ]
         )
         self.table.verticalHeader().setVisible(False)
+        self.table.setShowGrid(False)
+        self.table.horizontalHeader().setHighlightSections(False)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.horizontalHeader().setStretchLastSection(True)
@@ -98,6 +103,7 @@ class HistoryCleanupWindow(QDialog):
         self.select_all_button = QPushButton(ui_text("history_cleanup_select_all", self.language))
         self.select_all_button.clicked.connect(self._check_all_candidates)
         self.clean_button = QPushButton(ui_text("history_cleanup_delete_selected", self.language))
+        self.clean_button.setProperty("role", "danger")
         self.clean_button.clicked.connect(self.delete_selected)
         close_button = QPushButton(ui_text("close", self.language))
         close_button.clicked.connect(self.accept)
@@ -228,7 +234,10 @@ class HistoryCleanupWindow(QDialog):
             self.config,
             history_cleanup=cleanup,
         )
-        save_config(self.config_path, self.config)
+        if self.save_action is not None:
+            self.save_action(self.config)
+        else:
+            save_config(self.config_path, self.config)
         self.saved.emit(self.config)
 
 

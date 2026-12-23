@@ -42,6 +42,115 @@ MESSAGE_TEXT = {
 
 UI_TEXT = {
     "pt_BR": {
+        "filter_all": "Todos",
+        "filter_ok": "Em dia",
+        "filter_pending": "Pendentes",
+        "filter_atu_newer": "ATU mais atual",
+        "filter_error": "Com problema",
+        "projects_no_match": "Nenhum projeto neste filtro.",
+        "project_select_hint": "Selecione um projeto",
+        "project_status": "Status",
+        "status_checking": "Verificando...",
+        "status_checked_at": "Verificado às {time}",
+        "projects_refresh_tooltip": "Verificar o status de todos os projetos agora (F5)",
+        "status_ok": "Tudo certo: o ATU tem o backup mais recente.",
+        "status_project_folder_missing": "Pasta do projeto não encontrada: {detail}",
+        "status_storage_not_configured": "As pastas ATU e HIS ainda não foram configuradas.",
+        "status_atu_missing": "Pasta ATU não encontrada: {detail}",
+        "status_his_missing": "Pasta HIS não encontrada: {detail}",
+        "status_storage_invalid": "Pastas ATU e HIS inválidas: {detail}",
+        "status_no_types": "Nenhum tipo de IED marcado. Abra o projeto e marque os tipos.",
+        "status_version_required": "Falta informar a versão do software: {detail}",
+        "status_unreadable": "Não foi possível verificar: {detail}",
+        "status_no_files": "Nenhum arquivo dos tipos marcados foi encontrado na pasta do projeto.",
+        "status_never_backed_up": "Sem backup no ATU: {detail} ({file_time})",
+        "status_outdated": (
+            "Backup pendente: {detail} é de {file_time}, e o do ATU, de {backup_time}."
+        ),
+        "status_atu_newer": (
+            "O backup no ATU ({backup_time}) é mais atual que {detail} ({file_time})."
+        ),
+        "status_atu_newer_advice": (
+            "Recomendado: atualizar a pasta deste PC com o backup do ATU antes de continuar."
+        ),
+        "projects_found": (
+            "Projetos encontrados com config.json: {count}. Desmarque cópias antigas ou "
+            "pastas que não quer na lista. Os arquivos originais serão mantidos."
+        ),
+        "projects_none_found": "Nenhum projeto novo com config.json foi encontrado.",
+        "projects_search_running": (
+            "Procurando projetos...\nPastas verificadas: {visited}\nEncontrados: {found}"
+        ),
+        "projects_search_computer": "No computador inteiro",
+        "projects_search_folder": "Em uma pasta...",
+        "projects_register": "Cadastrar selecionados",
+        "old_executables_title": "Executáveis antigos",
+        "old_executables_action": "Executáveis antigos...",
+        "old_executables_found": (
+            "Executáveis do IED Backup Manager nas pastas dos projetos: {count}. Eles usam o "
+            "config.json antigo, que não acompanha as mudanças feitas na lista. Marque os que "
+            "quer mover para a Lixeira. Em pasta compartilhada, confirme antes se outra pessoa "
+            "ainda usa o arquivo."
+        ),
+        "old_executables_recycle": "Mover para a Lixeira",
+        "old_executables_none": "Nenhum executável antigo foi encontrado nas pastas dos projetos.",
+        "old_executables_failed": (
+            "Não foi possível mover para a Lixeira. O arquivo pode estar aberto ou em uma pasta "
+            "sem Lixeira, como a de rede. Estes arquivos não foram apagados:\n{paths}"
+        ),
+        "select_all": "Marcar todos",
+        "select_none": "Desmarcar todos",
+        "project_shortcut": "Pasta",
+        "project_shortcuts": "Atalhos",
+        "project_window_open": (
+            "Projeto aberto em outra janela: {name}. Feche-a para voltar à lista."
+        ),
+        "project_name": "Nome do projeto",
+        "project_folder": "Pasta do projeto",
+        "project_new": "Novo projeto",
+        "project_edit": "Editar projeto",
+        "project_duplicate": "Duplicar",
+        "project_open": "Abrir",
+        "project_edit_action": "Editar",
+        "project_remove": "Remover da lista",
+        "project_find_existing": "Localizar existentes",
+        "projects_title": "Projetos",
+        "projects_filter": "Filtrar por nome ou pasta",
+        "projects_back": "Projetos",
+        "projects_back_tooltip": "Ir para a lista de projetos",
+        "projects_empty": "Nenhum projeto cadastrado. Use Novo projeto ou Localizar existentes.",
+        "projects_invalid": (
+            "Arquivos de projeto que não puderam ser lidos (mantidos em disco): {files}"
+        ),
+        "project_last_backup": "Último backup",
+        "project_copy_name": "{name} - cópia",
+        "project_busy": "Aguarde o fim do backup para mudar de projeto.",
+        "project_confirm_context": "Projeto: {name}\nPasta: {folder}\nATU: {atu}\nHIS: {his}",
+        "project_folder_missing": (
+            "A pasta do projeto não foi encontrada:\n{path}\n\nSelecione o novo local da pasta."
+        ),
+        "project_folder_invalid": "Selecione uma pasta de projeto existente.",
+        "project_folder_duplicate": "Esta pasta já está cadastrada no projeto \"{name}\".",
+        "project_config_loaded": (
+            "Configuração lida do config.json desta pasta. O arquivo original será mantido."
+        ),
+        "project_remove_confirm": (
+            "Remover \"{name}\" da lista?\n\nOs arquivos do projeto e as pastas ATU e HIS não "
+            "serão apagados. As configurações deste projeto na lista serão perdidas."
+        ),
+        "project_save_failed": "Não foi possível salvar o projeto:\n{error}",
+        "projects_operation_failed": "Não foi possível concluir a operação:\n{error}",
+        "projects_register_local": (
+            "Cadastrar o projeto desta pasta na lista?\n{path}\n\nO config.json original será "
+            "mantido."
+        ),
+        "projects_already_open": (
+            "O IED Backup Manager já está aberto com a lista de projetos. Use a janela que já "
+            "está aberta."
+        ),
+        "identity_title": "Seus dados",
+        "identity_message": "Nome e sobrenome entram no nome dos backups de todos os projetos.",
+        "identity_button": "Seus dados",
         "action": "Ação",
         "already_current": "Já atuais",
         "archive_count": "Históricos",
@@ -329,10 +438,127 @@ UI_TEXT = {
         "update_available": "Nova versão disponível! Clique para baixar.",
         "update_available_tooltip": "Clique para baixar a versão {version}.",
         "update_whats_new": "O que há de novo?",
+        "update_install": "Versão {version} disponível. Atualizar agora",
+        "update_install_tooltip": "Baixa a nova versão, troca o executável e reabre o programa.",
+        "update_title": "Atualização",
+        "update_downloading": "Baixando a versão {version}...\n{received} de {total} MB",
+        "update_restarting": "Abrindo a nova versão. Isso pode levar alguns segundos...",
+        "update_busy": "Aguarde o fim do backup para atualizar.",
+        "update_failed": (
+            "Não foi possível atualizar. A versão atual foi mantida, e a página de download "
+            "será aberta no navegador.\n\nDetalhe: {error}"
+        ),
         "version": "Versão",
         "yes": "Sim",
     },
     "en_US": {
+        "filter_all": "All",
+        "filter_ok": "Up to date",
+        "filter_pending": "Pending",
+        "filter_atu_newer": "ATU newer",
+        "filter_error": "With problems",
+        "projects_no_match": "No project matches this filter.",
+        "project_select_hint": "Select a project",
+        "project_status": "Status",
+        "status_checking": "Checking...",
+        "status_checked_at": "Checked at {time}",
+        "projects_refresh_tooltip": "Check the status of every project now (F5)",
+        "status_ok": "All good: ATU has the latest backup.",
+        "status_project_folder_missing": "Project folder not found: {detail}",
+        "status_storage_not_configured": "The ATU and HIS folders are not configured yet.",
+        "status_atu_missing": "ATU folder not found: {detail}",
+        "status_his_missing": "HIS folder not found: {detail}",
+        "status_storage_invalid": "Invalid ATU and HIS folders: {detail}",
+        "status_no_types": "No IED type selected. Open the project and select the types.",
+        "status_version_required": "Software version not provided: {detail}",
+        "status_unreadable": "Could not check: {detail}",
+        "status_no_files": "No file of the selected types was found in the project folder.",
+        "status_never_backed_up": "No backup in ATU: {detail} ({file_time})",
+        "status_outdated": (
+            "Backup pending: {detail} is from {file_time}, and the one in ATU from {backup_time}."
+        ),
+        "status_atu_newer": (
+            "The backup in ATU ({backup_time}) is newer than {detail} ({file_time})."
+        ),
+        "status_atu_newer_advice": (
+            "Recommended: update the folder on this PC from the ATU backup before continuing."
+        ),
+        "projects_found": (
+            "Projects found with config.json: {count}. Clear old copies or folders you do "
+            "not want in the list. The original files will be kept."
+        ),
+        "projects_none_found": "No new project with config.json was found.",
+        "projects_search_running": (
+            "Searching for projects...\nFolders checked: {visited}\nFound: {found}"
+        ),
+        "projects_search_computer": "On the whole computer",
+        "projects_search_folder": "In a folder...",
+        "projects_register": "Register selected",
+        "old_executables_title": "Old executables",
+        "old_executables_action": "Old executables...",
+        "old_executables_found": (
+            "IED Backup Manager executables in the project folders: {count}. They use the old "
+            "config.json, which does not follow changes made in the list. Select the ones to "
+            "move to the Recycle Bin. In a shared folder, first check whether someone else "
+            "still uses the file."
+        ),
+        "old_executables_recycle": "Move to Recycle Bin",
+        "old_executables_none": "No old executables were found in the project folders.",
+        "old_executables_failed": (
+            "Could not move to the Recycle Bin. The file may be open or in a folder without a "
+            "Recycle Bin, such as a network one. These files were not deleted:\n{paths}"
+        ),
+        "select_all": "Select all",
+        "select_none": "Clear all",
+        "project_shortcut": "Folder",
+        "project_shortcuts": "Shortcuts",
+        "project_window_open": (
+            "Project open in another window: {name}. Close it to return to the list."
+        ),
+        "project_name": "Project name",
+        "project_folder": "Project folder",
+        "project_new": "New project",
+        "project_edit": "Edit project",
+        "project_duplicate": "Duplicate",
+        "project_open": "Open",
+        "project_edit_action": "Edit",
+        "project_remove": "Remove from list",
+        "project_find_existing": "Find existing",
+        "projects_title": "Projects",
+        "projects_filter": "Filter by name or folder",
+        "projects_back": "Projects",
+        "projects_back_tooltip": "Go to the project list",
+        "projects_empty": "No registered projects. Use New project or Find existing.",
+        "projects_invalid": "Project files that could not be read (kept on disk): {files}",
+        "project_last_backup": "Last backup",
+        "project_copy_name": "{name} - copy",
+        "project_busy": "Wait for the backup to finish before changing projects.",
+        "project_confirm_context": "Project: {name}\nFolder: {folder}\nATU: {atu}\nHIS: {his}",
+        "project_folder_missing": (
+            "The project folder was not found:\n{path}\n\nSelect the new folder location."
+        ),
+        "project_folder_invalid": "Select an existing project folder.",
+        "project_folder_duplicate": "This folder is already registered in the project \"{name}\".",
+        "project_config_loaded": (
+            "Settings read from the config.json in this folder. The original file will be kept."
+        ),
+        "project_remove_confirm": (
+            "Remove \"{name}\" from the list?\n\nThe project files and the ATU and HIS folders "
+            "will not be deleted. The settings of this project in the list will be lost."
+        ),
+        "project_save_failed": "Could not save the project:\n{error}",
+        "projects_operation_failed": "The operation could not be completed:\n{error}",
+        "projects_register_local": (
+            "Register the project in this folder?\n{path}\n\nThe original config.json will be "
+            "kept."
+        ),
+        "projects_already_open": (
+            "IED Backup Manager is already open with the project list. Use the window that is "
+            "already open."
+        ),
+        "identity_title": "Your details",
+        "identity_message": "First and last name are used in the backup names of every project.",
+        "identity_button": "Your details",
         "action": "Action",
         "already_current": "Already current",
         "archive_count": "History",
@@ -616,6 +842,18 @@ UI_TEXT = {
         "update_available": "New version available! Click to download.",
         "update_available_tooltip": "Click to download version {version}.",
         "update_whats_new": "What's new?",
+        "update_install": "Version {version} available. Update now",
+        "update_install_tooltip": (
+            "Downloads the new version, replaces the executable, and reopens the app."
+        ),
+        "update_title": "Update",
+        "update_downloading": "Downloading version {version}...\n{received} of {total} MB",
+        "update_restarting": "Opening the new version. This may take a few seconds...",
+        "update_busy": "Wait for the backup to finish before updating.",
+        "update_failed": (
+            "Could not update. The current version was kept, and the download page will open "
+            "in the browser.\n\nDetails: {error}"
+        ),
         "version": "Version",
         "yes": "Yes",
     },

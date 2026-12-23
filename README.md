@@ -26,7 +26,7 @@
 
 Aplicação Windows para padronizar backups de projetos de IED, mantendo um backup
 atual em `ATU`, histórico em `HIS` e nomes de arquivo consistentes para
-rastreabilidade técnica. Versão atual: `1.19.0`.
+rastreabilidade técnica. Versão atual: `2.0.0`.
 
 - Manual do executável: [docs/USO_EXECUTAVEL.md](docs/USO_EXECUTAVEL.md)
 - Ajuda operacional: [docs/HELP.md](docs/HELP.md)
@@ -56,9 +56,16 @@ deseja renomeá-los para o padrão atual.
 
 ## Interface
 
+### Lista de projetos
+
+Um só executável reúne todos os projetos, sem administrador. A bolinha mostra se o
+backup em `ATU` está em dia, pendente, mais atual que a pasta ou com problema, e os atalhos abrem as pastas.
+
+![Lista de projetos](docs/images/pt-project-list.png)
+
 ### Prévia antes de qualquer alteração
 
-A tela principal identifica os arquivos, calcula o destino e resume quantos
+A janela do projeto identifica os arquivos, calcula o destino e resume quantos
 backups serão criados, substituídos, arquivados ou ignorados. Nenhum arquivo é
 movido durante a prévia.
 
@@ -68,16 +75,16 @@ movido durante a prévia.
 
 O botão de tema alterna a aparência sem mudar a geometria da interface. Na
 primeira execução, o aplicativo acompanha o Windows; depois de uma escolha
-manual, a preferência é salva no `config.json`.
+manual, a preferência é mantida.
 
 ![Tela principal no tema claro](docs/images/pt-main-window-light.png)
 
 ### Configuração local
 
-Nome, sobrenome e pastas `ATU`/`HIS` são configurados localmente. O arquivo
-`config.json` fica ao lado do executável e não é enviado automaticamente.
+Pasta do projeto, `ATU` e `HIS` são cadastrados uma vez. Os cadastros ficam em
+`%LOCALAPPDATA%\IED Backup Manager` e não são enviados automaticamente.
 
-![Tela de configurações](docs/images/pt-settings-window.png)
+![Cadastro do projeto](docs/images/pt-settings-window.png)
 
 ### Limpeza controlada do histórico
 
@@ -99,8 +106,8 @@ interface pode ser alternada entre português e inglês a qualquer momento.
 
 | Passo | Ação | Resultado |
 | --- | --- | --- |
-| 1 | Coloque o executável junto aos arquivos de trabalho | O projeto é detectado na pasta local. |
-| 2 | Configure colaborador, `ATU`, `HIS` e tipos de IED | As preferências ficam no `config.json` local. |
+| 1 | Cadastre o projeto na lista, com sua pasta, `ATU` e `HIS` | Um só executável atende todos os projetos. |
+| 2 | Abra o projeto e marque os tipos de IED | As preferências ficam salvas por projeto, só no computador. |
 | 3 | Escolha a etapa e confira a prévia | Destinos, versões e possíveis conflitos ficam visíveis. |
 | 4 | Clique em `Gerar backups` | ZIPs validados são publicados em `ATU` e versões anteriores vão para `HIS`. |
 | 5 | Use `Limpeza HIS` quando necessário | Candidatos antigos são removidos somente após confirmação. |
@@ -108,11 +115,13 @@ interface pode ser alternada entre português e inglês a qualquer momento.
 ## Principais Recursos
 
 - Interface gráfica para Windows com pré-visualização antes da execução.
+- Lista central de projetos (v2.0.0), sem administrador, com importação dos
+  `config.json` existentes.
 - Tela inicial de instruções com opção `Não exibir novamente`.
 - Interface em português e inglês, com preferência salva em `config.json`.
 - Tema claro/escuro com botão rápido; na primeira utilização acompanha o sistema
   e, após a troca manual, salva a preferência em `config.json`.
-- Verificação automática de nova versão publicada no GitHub.
+- Aviso de nova versão publicada no GitHub, com `Atualizar agora` pelo próprio programa.
 - Download direto do executável mais recente pelo aviso de atualização.
 - Link `O que há de novo?` para consultar as notas da versão disponível.
 - Executável distribuído com nome fixo `IED_Backup_Manager.exe`.
@@ -222,8 +231,11 @@ IED-PACK_SE-AAA_2026-07-12_10h35_NOME SOBRENOME_TAF.zip
 
 ## Configuração
 
-O `config.json` fica ao lado do executável. A interface pode criar ou atualizar
-esse arquivo pela tela `Configurações`.
+Na v2.0.0, os projetos cadastrados ficam em `%LOCALAPPDATA%\IED Backup Manager\`.
+Consulte [Lista de projetos](docs/HELP.md#lista-de-projetos).
+
+No modo original, o `config.json` fica ao lado do executável. A interface pode
+criar ou atualizar esse arquivo pela tela `Configurações`.
 
 Exemplo:
 
@@ -250,8 +262,8 @@ Exemplo:
 
 ## Fluxo de Uso
 
-1. Coloque o executável na pasta dos arquivos de trabalho.
-2. Configure nome, sobrenome, `ATU`, `HIS`, idioma e tipos de IED.
+1. Cadastre ou selecione o projeto na lista.
+2. Abra o projeto e marque os tipos de IED.
 3. Selecione a etapa.
 4. Confira a `Prévia do lote`.
 5. Clique em `Gerar backups`.

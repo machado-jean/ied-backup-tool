@@ -26,7 +26,7 @@
 
 Windows application for standardizing IED project backups, keeping the current
 backup in `ATU`, historical backups in `HIS`, and consistent ZIP names for
-technical traceability. Current version: `1.19.0`.
+technical traceability. Current version: `2.0.0`.
 
 - Executable usage guide: [docs/EXECUTABLE_USAGE.en.md](docs/EXECUTABLE_USAGE.en.md)
 - Operational help: [docs/HELP.en.md](docs/HELP.en.md)
@@ -63,6 +63,8 @@ The main screen detects source files, calculates destinations, and summarizes
 new backups, replacements, history entries, conflicts, and skipped items. The
 preview does not move or create files.
 
+![Project list](docs/images/en-project-list.png)
+
 ![Main window preview](docs/images/en-main-window-preview.png)
 
 ### Consistent light and dark themes
@@ -88,8 +90,8 @@ items after confirmation.
 
 | Step | Action | Result |
 | --- | --- | --- |
-| 1 | Place the executable with the working files | The local project is detected. |
-| 2 | Configure collaborator, `ATU`, `HIS`, and IED types | Preferences stay in local `config.json`. |
+| 1 | Register the project in the list with its folder, `ATU`, and `HIS` | One executable serves every project. |
+| 2 | Open the project and select the IED types | Preferences are saved per project, only on the computer. |
 | 3 | Select the stage and review the preview | Destinations, versions, and conflicts are visible. |
 | 4 | Click `Generate backups` | Validated ZIPs go to `ATU`; older current backups move to `HIS`. |
 | 5 | Use `HIS cleanup` when required | Old candidates are removed only after confirmation. |
@@ -97,11 +99,13 @@ items after confirmation.
 ## Main Features
 
 - Windows GUI with batch preview before execution.
+- Central [project list](docs/HELP.en.md#project-list) (v2.0.0), without
+  administrator rights, importing existing `config.json` files.
 - Portuguese and English interface, saved in `config.json`.
 - Quick light/dark theme toggle; the first run follows the system and a manual
   choice is then saved in `config.json`.
 - Public online help opened according to the selected UI language.
-- GitHub update check with clickable update notice.
+- GitHub update check with an in-app `Update now` action.
 - Direct download plus a `What's new?` link to the specific release page.
 - Fixed executable name: `IED_Backup_Manager.exe`.
 - Standard stages: `DEV`, `PRE-TAF`, `TAF`, `POS-TAF`, `PRE-TAC`, `TAC`,

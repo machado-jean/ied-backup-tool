@@ -15,6 +15,7 @@ discarded decisions.
 
 | Version | Milestone | Main deliveries |
 | --- | --- | --- |
+| `v2.0.0` | Central project list | One executable for several projects, with central settings and no administrator rights, import of existing `config.json` files, color status with periodic checks, in-app executable update, and a renewed interface. |
 | `v1.19.0` | OneDrive sync verification | At the end of a batch, waits for the files written to ATU and HIS to sync with OneDrive, through local reads and without sign-in; warns after 1 minute and offers to open ATU when sync is pending; groups SEL companions from the same project with different comments; shows the synced-folder warning only when generating backups. |
 | `v1.18.2` | Related-file timestamps and visual polish | Uses the newest modification time among every file included in a backup, fixes the HIS Cleanup retention selector, and simplifies download badges. |
 | `v1.18.0` | Family identity and cross-software choice | Treats version-only changes as updates to the same current backup; requires an explicit choice when the same project appears under another family; uses `IED-PACK` composition to archive only covered individual backups. |

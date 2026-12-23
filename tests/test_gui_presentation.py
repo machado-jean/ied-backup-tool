@@ -6,6 +6,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMessageBox, QTableWidget
 
@@ -14,6 +15,7 @@ from src.config.config_manager import AppConfig, HistoryCleanupConfig, load_conf
 from src.core.app_logging import PreviousSessionIncident
 from src.core.backup_models import BackupPlan, BackupStatus, BackupSummary
 from src.core.update_checker import UpdateCheckResult
+from src.gui import app_window as app_window_module
 from src.gui import main_window as main_window_module
 from src.gui.app import parse_args
 from src.gui.backup_confirmation import execution_confirmation_message, integrity_conflict_details
@@ -29,6 +31,14 @@ from src.gui.preview_table import (
 )
 from src.gui.summary_text import format_summary_text
 from src.gui.theme import ThemedComboBox, apply_theme
+
+
+@pytest.fixture(autouse=True)
+def no_deferred_startup_work(monkeypatch) -> None:
+    """Keep timers from firing later, inside another test that runs the event loop."""
+
+    monkeypatch.setattr(MainWindow, "schedule_startup_dialogs", lambda self: None)
+    monkeypatch.setattr(MainWindow, "schedule_update_check", lambda self: None)
 
 
 def test_smoke_test_exit_argument_is_available_only_for_automated_validation(monkeypatch) -> None:
@@ -79,19 +89,19 @@ def test_declining_crash_diagnostics_does_not_query_windows(
     resolved = []
     monkeypatch.setattr(MainWindow, "refresh_preview", lambda self: None)
     monkeypatch.setattr(MainWindow, "schedule_update_check", lambda self: None)
-    monkeypatch.setattr(main_window_module, "pending_previous_session", lambda: incident)
+    monkeypatch.setattr(app_window_module, "pending_previous_session", lambda: incident)
     monkeypatch.setattr(
-        main_window_module,
+        app_window_module,
         "question_yes_no",
         lambda *args, **kwargs: QMessageBox.StandardButton.No,
     )
     monkeypatch.setattr(
-        main_window_module,
+        app_window_module,
         "collect_windows_crash_diagnostics",
         lambda _incident: (_ for _ in ()).throw(AssertionError("unexpected query")),
     )
     monkeypatch.setattr(
-        main_window_module,
+        app_window_module,
         "resolve_pending_incident",
         lambda: resolved.append(True),
     )
@@ -595,6 +605,8 @@ def test_theme_toggle_applies_and_persists_explicit_preference(tmp_path: Path) -
     )
     window = MainWindow(project_dir=tmp_path, auto_startup_dialogs=False)
     window.resize(1200, 720)
+    # Style metrics exist only after the first polish, as on a visible window.
+    window.grab()
     window.centralWidget().layout().activate()
 
     assert window.current_theme == "light"
@@ -686,3 +698,20 @@ def parse_config_json(path: Path) -> dict:
     import json
 
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_windows_are_destroyed_before_interpreter_shutdown() -> None:
+    import shiboken6
+    from PySide6.QtWidgets import QApplication, QDialog, QWidget
+
+    from src.gui.shutdown import destroy_windows
+
+    app = QApplication.instance() or QApplication([])
+    window = QWidget()
+    dialog = QDialog(window)
+
+    destroy_windows()
+
+    assert not shiboken6.isValid(window)
+    assert not shiboken6.isValid(dialog)
+    assert shiboken6.isValid(app)

@@ -2,19 +2,20 @@
 
 [Português](ESTADO_ATUAL.md) | [English](CURRENT_STATE.en.md)
 
-Atualizado em: **16 de dezembro de 2026**.
+Atualizado em: **22 de dezembro de 2026**.
 
 ## Produto vigente
 
 - aplicação: IED Backup Manager;
-- versão em `src/version.py`: **1.19.0**;
+- versão publicada: **1.19.0**;
+- versão pronta para publicar, em `src/version.py`: **2.0.0**;
 - branch principal: `master`;
 - plataforma: Windows 10/11;
 - runtime de desenvolvimento/CI: Python 3.13;
 - GUI: PySide6;
 - distribuição: executável único `IED_Backup_Manager.exe` por PyInstaller.
 
-O README descreve v1.19.0 como a versão atual. O histórico dos marcos e
+O README descreve v2.0.0 como a versão atual. O histórico dos marcos e
 as funções implementadas estão em `PLANO_MELHORIAS.md` e nas releases do GitHub.
 
 ## Capacidades consolidadas
@@ -77,7 +78,26 @@ O GitHub Release contém `IED_Backup_Manager.exe` (SHA256 `97f16e6c…c218`),
 atualização a partir da v1.18.2: o aviso de nova versão e o download da v1.19.0
 funcionaram.
 
+## Versão 2.0.0
+
+Implementa a lista central de projetos da
+[ADR 011](decisions/011-central-project-list.md) e a atualização pelo próprio
+programa da [ADR 012](decisions/012-self-update-with-consent.md). Em 22 de dezembro
+de 2026, Ruff e Pytest (**272 testes**) foram aprovados. O mantenedor testou os betas
+em um PC com 8 projetos e relatou que funcionaram bem. A verificação periódica dos
+status e o botão **Atualizar** entraram depois desse teste e têm só testes
+automatizados.
+
+O release local foi gerado por `scripts/release.ps1`, com hashes e assets verificados.
+O smoke test isolado abriu e fechou com código zero na lista e no modo original.
+
+A troca do executável foi testada localmente, com um servidor simulado. A primeira
+atualização real pelo GitHub só será possível na versão seguinte à 2.0.0, inclusive
+o comportamento com antivírus corporativo.
+
 ## Próxima prioridade conhecida
+
+Publicar a v2.0.0 pelo publicador controlado. Depois dela:
 
 O roadmap ativo aponta **v1.20.0 — novos tipos de IED**. Um novo tipo somente
 deve ser iniciado quando existir amostra limpa/sanitizada ou descrição técnica

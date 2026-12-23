@@ -19,6 +19,8 @@ in `ATU`, and archives previous backups in `HIS`.
 The batch preview shows actions, detected projects and versions, timestamps,
 destinations, and a summary before any file is changed:
 
+![Project list](images/en-project-list.png)
+
 ![Main window preview](images/en-main-window-preview.png)
 
 Light and dark themes keep the same layout and controls:
@@ -36,7 +38,76 @@ selection and confirmation:
 
 ![Controlled HIS cleanup](images/pt-history-cleanup.png)
 
+## Project List
+
+Starting with v2.0.0, a single executable serves every project. It can stay in
+any folder of yours and needs no administrator permission. Avoid `Program
+Files`, which requires an administrator to install and update.
+
+- **New project:** choose the project folder, the name, and the `ATU` and `HIS`
+  folders. If the folder already has a `config.json`, its settings are reused.
+- **Find existing:** searches for `config.json` on the whole computer or in one
+  folder, and lists the results so you can choose what to register.
+- **Open** (or double-click): opens the project in another window. Close that
+  window to return to the list.
+- **Status:** hover over the dot to see the reason.
+  - Green: `ATU` has the latest backup of each project.
+  - Yellow: a file in the project folder is newer than the backup in `ATU` or has
+    no backup yet, or no file of the selected types was found.
+  - Blue: the backup in `ATU` is newer than the file in the project folder, for
+    example because someone else made the backup. Update the folder on this PC from
+    the `ATU` backup before continuing. The app does not copy anything by itself.
+  - Red: the project folder, `ATU`, or `HIS` was not found, or the configuration
+    is incomplete.
+  - Gray: check in progress.
+- **All, Up to date, Pending, ATU newer, and With problems:** show how many projects have each
+  status and filter the list.
+- **Last backup:** date of the newest ZIP of the project in the `ATU` folder.
+- **Folder, ATU, and HIS:** open the matching folder in File Explorer. The path
+  and status reason of the selected project are shown below the list.
+- **Duplicate:** creates a project with the settings of another one.
+- **Remove from list:** deletes only the registration and its settings. The
+  project files, `ATU`, and `HIS` are not changed.
+- **Your details:** first and last name used in every project.
+
+The search needs no administrator rights: it reads only folders your user can
+already open and skips the Windows and program folders. On the whole computer,
+only local disks are searched; for network or USB drives, use `In a folder`. A
+`config.json` that exists only in the cloud is skipped unless an IED Backup
+Manager executable is in the same folder, to avoid needless downloads.
+
+When a project is created, its IED types are selected from the files found in the
+folder. Check the selection when you open the project.
+
+If a registered folder has an old IED Backup Manager executable, the app suggests
+moving it to the Recycle Bin. Nothing is selected beforehand, and only the files you
+select are moved. To review them later, use **Find existing > Old executables...**.
+In a shared folder, first check whether someone else still uses the file.
+
+Statuses are checked when the app opens, when you return to the list, and every 2
+minutes while it is open. To check right away, use **Refresh** or F5. The time of the
+last check is shown to the right of the filters.
+
+The status compares names and dates without opening the files. The preview remains
+the complete check, including SHA256 conflicts.
+
+One project is open at a time, and its window cannot be closed during a backup.
+Check the project, `ATU`, and `HIS` in the confirmation.
+
+Registrations are stored in `%LOCALAPPDATA%\IED Backup Manager\`:
+`settings.json` with name, language, and theme, and one file per project in
+`projects`. Imported `config.json` files are kept unchanged and are no longer
+used by the list.
+
+If there is a `config.json` next to the executable, the app opens that folder
+directly, as in earlier versions. Use the `Projects` button to go to the list.
+To always open the list, use a copy of the executable outside those folders.
+
 ## Recommended Structure
+
+This structure applies to the original mode, with `config.json` next to the
+executable. With the [project list](#project-list), the executable does not need to be in
+the project folder.
 
 The executable must stay inside the folder that contains the substation,
 application, bay, or equipment working files.
@@ -89,9 +160,9 @@ DEV_SE-AAA_20260622_1350.dz5
 
 ## Basic Flow
 
-1. Put the executable in the working-files folder.
-2. Open the application.
-3. Configure first name, last name, `ATU`, `HIS`, language, and IED types.
+1. Open the application.
+2. Register the project with its folder, `ATU`, and `HIS`, or select it.
+3. Open the project and select the IED types.
 4. Select the stage.
 5. Check the batch preview.
 6. Click `Generate backups`.

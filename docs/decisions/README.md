@@ -29,6 +29,8 @@ links e erros de digitação podem ser ajustados sem alterar a decisão históri
 | [`008-native-tls-trust-for-update-checks.md`](008-native-tls-trust-for-update-checks.md) | Aceita | Consulta de atualização usa confiança TLS nativa sem reduzir validação. |
 | [`009-gated-release-publication.md`](009-gated-release-publication.md) | Aceita | Publicador controla tag e release somente após gates e confirmação. |
 | [`010-onedrive-sync-verification-local-read.md`](010-onedrive-sync-verification-local-read.md) | Aceita | Sincronismo do OneDrive é lido localmente, só nos arquivos do lote. |
+| [`011-central-project-list.md`](011-central-project-list.md) | Aceita | Lista central de projetos com um só executável, sem administrador. |
+| [`012-self-update-with-consent.md`](012-self-update-with-consent.md) | Aceita | O programa troca o próprio executável após clique, com SHA256 e volta. |
 
 ## Quando criar uma ADR
 

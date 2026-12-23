@@ -12,3 +12,4 @@ def configure_language_button(button: QPushButton) -> None:
     button.setFixedSize(44, 30)
     button.setIconSize(QSize(24, 17))
     button.setText("")
+    button.setProperty("role", "icon")

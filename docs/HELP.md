@@ -20,6 +20,8 @@ backup atual em `ATU` e arquiva backups anteriores em `HIS`.
 Tela principal com prévia do lote, resumo, seleção de tipos de IED, etapa e
 destino compacto:
 
+![Lista de projetos](images/pt-project-list.png)
+
 ![Tela principal com prévia](images/pt-main-window-preview.png)
 
 O tema claro mantém os mesmos componentes, proporções, contornos e informações:
@@ -42,7 +44,75 @@ Exemplo da interface em inglês:
 
 ![Main window preview](images/en-main-window-preview.png)
 
+## Lista de projetos
+
+A partir da v2.0.0, um só executável atende todos os projetos. Ele pode ficar em
+qualquer pasta sua e não precisa de permissão de administrador. Evite
+`Arquivos de Programas`, que exige administrador para instalar e atualizar.
+
+- **Novo projeto:** informe a pasta do projeto, o nome e as pastas `ATU` e `HIS`.
+  Se a pasta já tiver `config.json`, os dados são aproveitados.
+- **Localizar existentes:** procura `config.json` no computador inteiro ou em uma
+  pasta escolhida e mostra o que encontrou para você marcar o que cadastrar.
+- **Abrir** (ou duplo clique): abre o projeto em outra janela. Feche essa janela
+  para voltar à lista.
+- **Status:** passe o mouse sobre a bolinha para ver o motivo.
+  - Verde: o `ATU` tem o backup mais recente de cada projeto.
+  - Amarela: há arquivo na pasta do projeto mais novo que o backup no `ATU`, ou
+    ainda sem backup, ou nenhum arquivo dos tipos marcados foi encontrado.
+  - Azul: o backup no `ATU` é mais atual que o arquivo da pasta do projeto, por
+    exemplo porque outra pessoa fez o backup. Atualize a pasta deste PC com o backup
+    do `ATU` antes de continuar. O programa não copia nada sozinho.
+  - Vermelha: pasta do projeto, `ATU` ou `HIS` não encontrada, ou configuração
+    incompleta.
+  - Cinza: verificação em andamento.
+- **Todos, Em dia, Pendentes, ATU mais atual e Com problema:** mostram quantos projetos há em cada
+  status e filtram a lista.
+- **Último backup:** data do ZIP mais recente do projeto na pasta `ATU`.
+- **Pasta, ATU e HIS:** abrem a pasta correspondente no Explorador de Arquivos.
+  O caminho e o motivo do status do projeto selecionado aparecem abaixo da lista.
+- **Duplicar:** cria um projeto com os ajustes de outro.
+- **Remover da lista:** apaga somente o cadastro e seus ajustes. Os arquivos do
+  projeto, `ATU` e `HIS` não são alterados.
+- **Seus dados:** nome e sobrenome usados em todos os projetos.
+
+A procura não precisa de administrador: ela lê somente as pastas que seu usuário
+já acessa e ignora as do Windows e dos programas. No computador inteiro, só os
+discos locais são verificados; para rede ou pendrive, use `Em uma pasta`. Um
+`config.json` que está só na nuvem é ignorado se não houver um executável do IED
+Backup Manager na mesma pasta, para não baixar arquivos sem necessidade.
+
+Ao criar um projeto, os tipos de IED são marcados conforme os arquivos encontrados
+na pasta. Confira a seleção ao abrir o projeto.
+
+Se a pasta cadastrada tiver um executável antigo do IED Backup Manager, o programa
+sugere movê-lo para a Lixeira. Nada vem marcado, e só o que você marcar é movido.
+Para rever depois, use **Localizar existentes > Executáveis antigos...**. Em pasta
+compartilhada, confirme antes se outra pessoa ainda usa o arquivo.
+
+Os status são verificados ao abrir o programa, ao voltar para a lista e a cada 2
+minutos com ela aberta. Para verificar na hora, use **Atualizar** ou F5. O horário da
+última verificação aparece à direita dos filtros.
+
+O status compara nomes e datas, sem abrir os arquivos. A prévia continua sendo a
+conferência completa, inclusive de conflitos de SHA256.
+
+Um projeto fica aberto por vez, e a janela dele não pode ser fechada durante um
+backup. Confira projeto, `ATU` e `HIS` na confirmação antes de gerar.
+
+Os cadastros ficam em `%LOCALAPPDATA%\IED Backup Manager\`: `settings.json` com
+nome, idioma e tema, e um arquivo por projeto em `projects`. Os `config.json`
+importados são mantidos sem alteração e deixam de ser usados pela lista.
+
+Se houver um `config.json` ao lado do executável, o programa abre direto aquela
+pasta, como nas versões anteriores. Use o botão `Projetos` para passar à lista.
+Para abrir sempre na lista, use uma cópia do executável fora dessas pastas.
+
 ## Estrutura Recomendada
+
+Esta estrutura vale para o modo original, com o `config.json` ao lado do
+executável. Com a [lista de projetos](#lista-de-projetos), o executável não precisa ficar na
+pasta do projeto.
 
 O executável deve ficar dentro da pasta que contém os arquivos de trabalho da
 subestação, aplicação, vão ou equipamento.
@@ -105,9 +175,9 @@ Nesses casos, o projeto pode ser identificado incorretamente.
 
 ## Fluxo Básico
 
-1. Coloque o executável na pasta dos arquivos de trabalho.
-2. Abra o programa.
-3. Configure nome, sobrenome, `ATU`, `HIS`, idioma e tipos de IED.
+1. Abra o programa.
+2. Cadastre o projeto com sua pasta, `ATU` e `HIS`, ou selecione-o na lista.
+3. Abra o projeto e marque os tipos de IED.
 4. Selecione a etapa.
 5. Confira a prévia do lote.
 6. Clique em `Gerar backups`.

@@ -60,6 +60,7 @@ class SettingsWindow(QDialog):
         buttons.addStretch()
         save_button = QPushButton(ui_text("save", self.language))
         cancel_button = QPushButton(ui_text("cancel", self.language))
+        save_button.setProperty("role", "primary")
         save_button.clicked.connect(self.save)
         cancel_button.clicked.connect(self.reject)
         buttons.addWidget(save_button)

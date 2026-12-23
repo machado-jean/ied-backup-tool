@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ctypes
 import sys
-from typing import Literal
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
@@ -17,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-ThemeName = Literal["light", "dark"]
+from src.gui.app_style import ThemeName, app_style_sheet
 
 
 def normalize_theme(value: object) -> ThemeName | None:
@@ -48,7 +47,7 @@ def apply_theme(app: QApplication, preference: ThemeName | None) -> ThemeName:
     # can report a dark color scheme while still exposing a light native palette,
     # which otherwise produces a mixed light/dark interface.
     app.setPalette(_palette(resolved))
-    app.setStyleSheet(_style_sheet(resolved))
+    app.setStyleSheet(_style_sheet(resolved) + app_style_sheet(resolved))
     return resolved
 
 
@@ -64,6 +63,7 @@ def configure_theme_button(button: QPushButton) -> None:
     """Give the theme toggle the same compact footprint as the language button."""
 
     button.setFixedSize(44, 30)
+    button.setProperty("role", "icon")
     font = button.font()
     font.setPointSize(14)
     button.setFont(font)

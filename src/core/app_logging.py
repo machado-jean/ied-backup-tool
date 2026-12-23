@@ -105,9 +105,15 @@ def daily_log_file(today: datetime | None = None) -> Path:
 def log_dir() -> Path:
     """Return the application log directory."""
 
+    return app_data_dir() / "logs"
+
+
+def app_data_dir() -> Path:
+    """Return the per-user application folder, writable without elevation."""
+
     local_app_data = os.environ.get("LOCALAPPDATA")
     base = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
-    return base / LOG_DIR_NAME / "logs"
+    return base / LOG_DIR_NAME
 
 
 def pending_previous_session() -> PreviousSessionIncident | None:

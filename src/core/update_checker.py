@@ -19,6 +19,10 @@ LATEST_EXECUTABLE_DOWNLOAD_URL = (
     "https://github.com/machado-jean/ied-backup-tool/releases/latest/download/"
     "IED_Backup_Manager.exe"
 )
+EXECUTABLE_ASSET_NAME = "IED_Backup_Manager.exe"
+# Only files published in this repository may replace the executable.
+ASSET_URL_PREFIX = "https://github.com/machado-jean/ied-backup-tool/releases/download/"
+SHA256_PREFIX = "sha256:"
 
 
 @dataclass(frozen=True)
@@ -30,6 +34,9 @@ class UpdateCheckResult:
     release_url: str
     release_page_url: str
     update_available: bool
+    asset_url: str = ""
+    asset_sha256: str = ""
+    asset_size: int = 0
 
 
 def check_latest_release(
@@ -49,7 +56,7 @@ def check_latest_release(
         },
     )
     if opener is None:
-        response_context = _native_tls_context()
+        response_context = native_tls_context()
         response = urlopen(request, timeout=timeout, context=response_context)
     else:
         response = opener(request, timeout=timeout)
@@ -58,13 +65,32 @@ def check_latest_release(
         payload = json.loads(response.read().decode("utf-8"))
 
     latest_version = _normalize_version(payload.get("tag_name", ""))
+    asset_url, asset_sha256, asset_size = _executable_asset(payload)
     return UpdateCheckResult(
         current_version=current_version,
         latest_version=latest_version,
         release_url=LATEST_EXECUTABLE_DOWNLOAD_URL,
         release_page_url=payload.get("html_url") or LATEST_RELEASE_PAGE_URL,
         update_available=is_version_newer(latest_version, current_version),
+        asset_url=asset_url,
+        asset_sha256=asset_sha256,
+        asset_size=asset_size,
     )
+
+
+def _executable_asset(payload: dict) -> tuple[str, str, int]:
+    """Return URL, SHA256, and size of the published executable, or empty values."""
+
+    for asset in payload.get("assets") or ():
+        url = str(asset.get("browser_download_url") or "")
+        digest = str(asset.get("digest") or "").lower()
+        if (
+            asset.get("name") == EXECUTABLE_ASSET_NAME
+            and url.startswith(ASSET_URL_PREFIX)
+            and digest.startswith(SHA256_PREFIX)
+        ):
+            return url, digest.removeprefix(SHA256_PREFIX), int(asset.get("size") or 0)
+    return "", "", 0
 
 
 def is_version_newer(candidate: str, current: str) -> bool:
@@ -79,7 +105,7 @@ def _normalize_version(version: str) -> str:
     return version.strip().lstrip("vV")
 
 
-def _native_tls_context() -> ssl.SSLContext:
+def native_tls_context() -> ssl.SSLContext:
     """Use the operating system trust store without disabling TLS verification."""
 
     return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)

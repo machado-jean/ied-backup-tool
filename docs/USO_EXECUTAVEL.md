@@ -20,6 +20,8 @@ A tela principal reúne o resumo da prévia, a tabela com cada arquivo detectado
 a etapa, os tipos de IED e os comandos de execução. A prévia é somente leitura:
 nenhum backup é criado ou movido até a confirmação do usuário.
 
+![Lista de projetos](images/pt-project-list.png)
+
 ![Tela principal no tema escuro](images/pt-main-window-preview.png)
 
 O tema claro preserva as mesmas proporções e funcionalidades:
@@ -36,7 +38,75 @@ marcados e confirmados são removidos:
 
 ![Limpeza controlada de HIS](images/pt-history-cleanup.png)
 
+## Lista de projetos
+
+A partir da v2.0.0, um só executável atende todos os projetos. Ele pode ficar em
+qualquer pasta sua e não precisa de permissão de administrador. Evite
+`Arquivos de Programas`, que exige administrador para instalar e atualizar.
+
+- **Novo projeto:** informe a pasta do projeto, o nome e as pastas `ATU` e `HIS`.
+  Se a pasta já tiver `config.json`, os dados são aproveitados.
+- **Localizar existentes:** procura `config.json` no computador inteiro ou em uma
+  pasta escolhida e mostra o que encontrou para você marcar o que cadastrar.
+- **Abrir** (ou duplo clique): abre o projeto em outra janela. Feche essa janela
+  para voltar à lista.
+- **Status:** passe o mouse sobre a bolinha para ver o motivo.
+  - Verde: o `ATU` tem o backup mais recente de cada projeto.
+  - Amarela: há arquivo na pasta do projeto mais novo que o backup no `ATU`, ou
+    ainda sem backup, ou nenhum arquivo dos tipos marcados foi encontrado.
+  - Azul: o backup no `ATU` é mais atual que o arquivo da pasta do projeto, por
+    exemplo porque outra pessoa fez o backup. Atualize a pasta deste PC com o backup
+    do `ATU` antes de continuar. O programa não copia nada sozinho.
+  - Vermelha: pasta do projeto, `ATU` ou `HIS` não encontrada, ou configuração
+    incompleta.
+  - Cinza: verificação em andamento.
+- **Todos, Em dia, Pendentes, ATU mais atual e Com problema:** mostram quantos projetos há em cada
+  status e filtram a lista.
+- **Último backup:** data do ZIP mais recente do projeto na pasta `ATU`.
+- **Pasta, ATU e HIS:** abrem a pasta correspondente no Explorador de Arquivos.
+  O caminho e o motivo do status do projeto selecionado aparecem abaixo da lista.
+- **Duplicar:** cria um projeto com os ajustes de outro.
+- **Remover da lista:** apaga somente o cadastro e seus ajustes. Os arquivos do
+  projeto, `ATU` e `HIS` não são alterados.
+- **Seus dados:** nome e sobrenome usados em todos os projetos.
+
+A procura não precisa de administrador: ela lê somente as pastas que seu usuário
+já acessa e ignora as do Windows e dos programas. No computador inteiro, só os
+discos locais são verificados; para rede ou pendrive, use `Em uma pasta`. Um
+`config.json` que está só na nuvem é ignorado se não houver um executável do IED
+Backup Manager na mesma pasta, para não baixar arquivos sem necessidade.
+
+Ao criar um projeto, os tipos de IED são marcados conforme os arquivos encontrados
+na pasta. Confira a seleção ao abrir o projeto.
+
+Se a pasta cadastrada tiver um executável antigo do IED Backup Manager, o programa
+sugere movê-lo para a Lixeira. Nada vem marcado, e só o que você marcar é movido.
+Para rever depois, use **Localizar existentes > Executáveis antigos...**. Em pasta
+compartilhada, confirme antes se outra pessoa ainda usa o arquivo.
+
+Os status são verificados ao abrir o programa, ao voltar para a lista e a cada 2
+minutos com ela aberta. Para verificar na hora, use **Atualizar** ou F5. O horário da
+última verificação aparece à direita dos filtros.
+
+O status compara nomes e datas, sem abrir os arquivos. A prévia continua sendo a
+conferência completa, inclusive de conflitos de SHA256.
+
+Um projeto fica aberto por vez, e a janela dele não pode ser fechada durante um
+backup. Confira projeto, `ATU` e `HIS` na confirmação antes de gerar.
+
+Os cadastros ficam em `%LOCALAPPDATA%\IED Backup Manager\`: `settings.json` com
+nome, idioma e tema, e um arquivo por projeto em `projects`. Os `config.json`
+importados são mantidos sem alteração e deixam de ser usados pela lista.
+
+Se houver um `config.json` ao lado do executável, o programa abre direto aquela
+pasta, como nas versões anteriores. Use o botão `Projetos` para passar à lista.
+Para abrir sempre na lista, use uma cópia do executável fora dessas pastas.
+
 ## 1. Estrutura esperada
+
+Esta estrutura vale para o modo original, com o `config.json` ao lado do
+executável. Com a [lista de projetos](#lista-de-projetos), o executável não precisa ficar na
+pasta do projeto.
 
 O executável deve ficar na pasta do projeto que será processada. Essa mesma
 pasta deve conter os arquivos de projeto suportados.
@@ -149,9 +219,10 @@ cuidados de privacidade.
 
 Ao abrir o aplicativo, ele consulta o último release público no GitHub.
 
-Se existir uma versão mais recente, será exibido o aviso `Nova versão
-disponível` no canto inferior esquerdo da tela principal. Clique no aviso para
-iniciar o download direto do executável mais recente no navegador. O link
+Se existir uma versão mais recente, o aviso `Atualizar agora` aparece no canto
+inferior esquerdo. Ao clicar, o programa baixa o novo executável, confere o SHA256
+publicado no GitHub, troca o arquivo e reabre. Se algo falhar, a versão atual é
+mantida e a página de download é aberta no navegador. O link
 `O que há de novo?` abre a página específica do release para consultar as
 alterações antes de baixar.
 
@@ -638,11 +709,16 @@ sem confirmação.
 
 ## 18. Atualização de versão
 
-Quando receber uma nova versão do executável:
+Com a lista de projetos, basta trocar um executável; os cadastros são mantidos.
+A partir da versão 2.0.0, clique em `Atualizar agora` no aviso de nova versão. Não é
+preciso administrador se você puder gravar na pasta do executável. A atualização não
+começa durante um backup, e o antivírus ou a política da empresa podem bloqueá-la.
+
+Para vir de uma versão anterior, ou se a atualização automática falhar:
 
 1. Feche o programa.
 2. Substitua o `IED_Backup_Manager.exe` antigo pelo novo.
-3. Mantenha o mesmo `config.json`.
+3. No modo original, mantenha o mesmo `config.json`.
 4. Abra o novo executável.
 
 O arquivo `config.json` não precisa ser recriado a cada versão.

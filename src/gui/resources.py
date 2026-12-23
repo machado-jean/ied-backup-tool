@@ -49,3 +49,15 @@ def repository_url() -> str:
     """Return the public project repository URL."""
 
     return REPOSITORY_URL
+
+
+def check_icon_path() -> Path:
+    """Return the check mark drawn inside selected checkboxes."""
+
+    return resource_path("assets/check.svg")
+
+
+def chevron_icon_path(*, up: bool = False) -> Path:
+    """Return the arrow of combo boxes, number fields, and menu buttons."""
+
+    return resource_path("assets/chevron_up.svg" if up else "assets/chevron.svg")

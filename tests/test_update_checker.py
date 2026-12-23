@@ -56,11 +56,11 @@ def test_check_latest_release_uses_latest_download_url_when_current() -> None:
     assert LATEST_RELEASE_PAGE_URL.endswith("/releases/latest")
 
 
-def test_default_update_check_uses_native_tls_context(monkeypatch) -> None:
+def test_default_update_check_usesnative_tls_context(monkeypatch) -> None:
     expected_context = object()
     captured = {}
 
-    monkeypatch.setattr(update_checker, "_native_tls_context", lambda: expected_context)
+    monkeypatch.setattr(update_checker, "native_tls_context", lambda: expected_context)
 
     def native_opener(_request, *, timeout: float, context):
         captured["timeout"] = timeout
@@ -75,8 +75,8 @@ def test_default_update_check_uses_native_tls_context(monkeypatch) -> None:
     assert captured == {"timeout": 4, "context": expected_context}
 
 
-def test_native_tls_context_keeps_certificate_and_hostname_validation() -> None:
-    context = update_checker._native_tls_context()
+def testnative_tls_context_keeps_certificate_and_hostname_validation() -> None:
+    context = update_checker.native_tls_context()
 
     assert context.verify_mode == ssl.CERT_REQUIRED
     assert context.check_hostname is True

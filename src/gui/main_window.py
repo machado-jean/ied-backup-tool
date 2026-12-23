@@ -6,14 +6,13 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QDialog,
-    QDialogButtonBox,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -29,13 +28,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from src.config.config_manager import AppConfig, load_config, save_config
+from src.config.config_manager import AppConfig
+from src.config.project_store import (
+    LOCAL_CONFIG_NAME,
+    LocalConfigStore,
+    ProjectConfigStore,
+)
 from src.core.app_logging import (
-    append_windows_crash_diagnostics,
-    collect_windows_crash_diagnostics,
     get_logger,
-    pending_previous_session,
-    resolve_pending_incident,
 )
 from src.core.backup_models import (
     STATUS_REPLACED_CURRENT,
@@ -60,6 +60,7 @@ from src.core.storage import (
     parse_backup_filename,
     rename_legacy_backups,
 )
+from src.gui.app_window import AppWindowMixin
 from src.gui.backup_application_service import (
     PreviewRequest,
     PreviewValidationCode,
@@ -73,6 +74,7 @@ from src.gui.backup_confirmation import (
     integrity_conflict_details,
 )
 from src.gui.backup_worker import BackupExecutionWorker, BackupProgressEvent
+from src.gui.elided_label import ElidedLabel
 from src.gui.execution_summary_dialog import show_execution_summary_dialog
 from src.gui.history_cleanup_window import HistoryCleanupWindow
 from src.gui.language_button import configure_language_button
@@ -80,7 +82,8 @@ from src.gui.message_box import ask_software_choice, question_yes_no
 from src.gui.onedrive_sync_worker import OneDriveSyncWorker
 from src.gui.preview_table import populate_preview_table, source_files_text
 from src.gui.preview_worker import PreviewWorker
-from src.gui.resources import app_icon_path, help_document_url, language_flag_path, repository_url
+from src.gui.project_dialog import ProjectDialog
+from src.gui.resources import app_icon_path, language_flag_path
 from src.gui.runtime import get_runtime_project_dir
 from src.gui.settings_window import SettingsWindow
 from src.gui.startup_instructions import StartupInstructionsDialog
@@ -88,32 +91,49 @@ from src.gui.storage_paths import confirm_storage_paths_ready
 from src.gui.summary_text import format_summary_text
 from src.gui.theme import (
     ThemedComboBox,
-    alert_color,
     apply_theme,
     configure_theme_button,
     set_theme_button_state,
     sync_native_title_bar,
 )
-from src.gui.update_worker import UpdateCheckWorker
 from src.version import APP_DISPLAY_NAME
 
 MANUAL_STAGE_DATA = "__manual_stage__"
 MAX_PENDING_FILES_LISTED = 10
 PREVIEW_REFRESH_DELAY_MS = 250
+PREVIEW_ROW_HEIGHT = 36
+CHECKBOX_MINIMUM_HEIGHT = 22
+VERSION_INPUT_WIDTH = 76
+LOG_MINIMUM_HEIGHT = 36
+RETIRE_POLL_MS = 100
 
 
-class MainWindow(QMainWindow):
-    """Main GUI controller for configuration, preview, execution, and logs."""
+class MainWindow(AppWindowMixin, QMainWindow):
+    """Main GUI controller for configuration, preview, execution, and logs.
+
+    With a ``project_store`` the window works on a project from the central list;
+    otherwise it keeps the original mode, with config.json in the project folder.
+    """
+
+    projects_requested = Signal()
+    project_closed = Signal()
 
     def __init__(
         self,
         *,
         project_dir: Path | None = None,
         auto_startup_dialogs: bool = True,
+        project_store: ProjectConfigStore | None = None,
     ) -> None:
         super().__init__()
-        self.project_dir = (project_dir or get_runtime_project_dir()).resolve()
-        self.config_path = self.project_dir / "config.json"
+        self.project_store = project_store
+        if project_store is not None:
+            self.project_dir = project_store.project.project_dir
+            self.config_store = project_store
+        else:
+            self.project_dir = (project_dir or get_runtime_project_dir()).resolve()
+            self.config_store = LocalConfigStore(self.project_dir / LOCAL_CONFIG_NAME)
+        self.retiring = False
         self.language = DEFAULT_LANGUAGE
         self.config = self._load_config()
         self.current_plans: list[BackupPlan] = []
@@ -137,10 +157,7 @@ class MainWindow(QMainWindow):
         self.preview_thread: QThread | None = None
         self.preview_worker: PreviewWorker | None = None
         self.preview_refresh_pending = False
-        self.update_thread: QThread | None = None
-        self.update_worker: UpdateCheckWorker | None = None
-        self.latest_release_url: str | None = None
-        self.latest_release_page_url: str | None = None
+        self._init_update_state()
         self.progress_dialog: QProgressDialog | None = None
         self.cancel_requested = False
         self.legacy_rename_prompted = False
@@ -150,11 +167,12 @@ class MainWindow(QMainWindow):
         self.logger = get_logger("main_window")
         self.logger.info("Initializing main window: project_dir=%s", self.project_dir)
 
-        self.setWindowTitle(APP_DISPLAY_NAME)
+        self._update_window_title()
         self.setWindowIcon(QIcon(str(app_icon_path())))
-        self.setMinimumSize(920, 620)
+        self.setMinimumSize(920, 660)
         self._resize_to_available_screen()
         self._build_ui()
+        self.stage_input.setFocus()
         self.preview_refresh_timer = QTimer(self)
         self.preview_refresh_timer.setSingleShot(True)
         self.preview_refresh_timer.timeout.connect(self._start_preview_refresh)
@@ -163,7 +181,9 @@ class MainWindow(QMainWindow):
             self.schedule_startup_dialogs()
         if not self.startup_sequence_active:
             self.refresh_preview()
-        self.schedule_update_check()
+        if self.project_store is None:
+            # The projects window checks once for the whole application.
+            self.schedule_update_check()
 
     def showEvent(self, event) -> None:
         """Synchronize the native title bar after Windows creates the handle."""
@@ -182,33 +202,17 @@ class MainWindow(QMainWindow):
 
         QTimer.singleShot(0, self._run_startup_dialogs)
 
-    def schedule_update_check(self) -> None:
-        """Check for new public releases shortly after startup."""
-
-        QTimer.singleShot(750, self._start_update_check)
-
-    def _resize_to_available_screen(self) -> None:
-        """Start wider on normal desktops while respecting the minimum size."""
-
-        screen = QApplication.primaryScreen()
-        if screen is None:
-            return
-        available = screen.availableGeometry()
-        width = max(self.minimumWidth(), int(available.width() * 0.75))
-        height = max(self.minimumHeight(), min(available.height(), 720))
-        self.resize(width, height)
-
     def _build_ui(self) -> None:
         """Create the static layout used by the application."""
 
         root = QWidget()
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(18, 18, 18, 18)
-        layout.setSpacing(14)
+        layout.setContentsMargins(24, 20, 24, 14)
+        layout.setSpacing(12)
 
         top = QHBoxLayout()
-        self.project_dir_label = QLabel(str(self.project_dir))
-        self.project_dir_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.project_dir_label = ElidedLabel(str(self.project_dir))
+        self.project_dir_label.setProperty("role", "muted")
         self.language_button = QPushButton()
         configure_language_button(self.language_button)
         self.language_button.setToolTip(ui_text("language_tooltip", self.language))
@@ -224,8 +228,19 @@ class MainWindow(QMainWindow):
         self.help_button = QPushButton()
         self.help_button.clicked.connect(self.open_help_document)
         self.current_folder_title = QLabel()
+        self.projects_button = QPushButton()
+        self.projects_button.clicked.connect(self.request_projects)
+        if self.project_store is None:
+            top.addWidget(self.projects_button)
+        else:
+            # Closing this window is the way back to the list.
+            self.projects_button.setVisible(False)
+            self.current_folder_title.setProperty("role", "title")
+            top.setSpacing(10)
         top.addWidget(self.current_folder_title)
         top.addWidget(self.project_dir_label, 1)
+        for button in (self.refresh_button, self.settings_button, self.help_button):
+            button.setProperty("role", "ghost")
         top.addWidget(self.refresh_button)
         top.addWidget(self.settings_button)
         top.addWidget(self.help_button)
@@ -236,6 +251,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self._build_summary_group())
 
         content = QHBoxLayout()
+        content.setSpacing(12)
         content.addWidget(self._build_preview_group(), 3)
         content.addWidget(self._build_action_group(), 1)
         layout.addLayout(content, 2)
@@ -243,25 +259,16 @@ class MainWindow(QMainWindow):
         self.log_output = QPlainTextEdit()
         self.log_output.setReadOnly(True)
         self.log_output.setMaximumBlockCount(300)
-        layout.addWidget(self.log_output, 1)
+        self.log_output.setProperty("role", "embedded")
+        self.log_output.setMinimumHeight(LOG_MINIMUM_HEIGHT)
+        log_card = QFrame()
+        log_card.setProperty("role", "card")
+        log_layout = QVBoxLayout(log_card)
+        log_layout.setContentsMargins(10, 8, 6, 8)
+        log_layout.addWidget(self.log_output)
+        layout.addWidget(log_card, 1)
 
-        footer = QHBoxLayout()
-        self.update_available_label = QLabel()
-        self.update_available_label.setTextFormat(Qt.TextFormat.RichText)
-        self.update_available_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.LinksAccessibleByMouse
-        )
-        self.update_available_label.linkActivated.connect(self.open_latest_release)
-        self.update_available_label.setVisible(False)
-        footer.addWidget(self.update_available_label)
-        footer.addStretch()
-        self.license_button = QPushButton("©")
-        self.license_button.setFlat(True)
-        self.license_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.license_button.setFixedSize(28, 24)
-        self.license_button.clicked.connect(self.show_license_notice)
-        footer.addWidget(self.license_button)
-        layout.addLayout(footer)
+        layout.addLayout(self._build_footer())
 
         self.setCentralWidget(root)
         self.retranslate_ui()
@@ -283,16 +290,22 @@ class MainWindow(QMainWindow):
         self.preview_table.verticalHeader().setVisible(False)
         self.preview_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.preview_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.preview_table.setAlternatingRowColors(True)
+        self.preview_table.setProperty("role", "embedded")
+        self.preview_table.setShowGrid(False)
+        self.preview_table.setWordWrap(False)
+        self.preview_table.verticalHeader().setDefaultSectionSize(PREVIEW_ROW_HEIGHT)
+        self.preview_table.horizontalHeader().setHighlightSections(False)
         self.preview_table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.preview_table)
         return self.preview_group
 
-    def _build_summary_group(self) -> QGroupBox:
+    def _build_summary_group(self) -> QFrame:
         """Create the numeric summary displayed above the preview table."""
 
-        self.summary_group = QGroupBox()
+        self.summary_group = QFrame()
+        self.summary_group.setProperty("role", "card")
         layout = QHBoxLayout(self.summary_group)
+        layout.setContentsMargins(14, 12, 14, 12)
         self.summary_labels: dict[str, QLabel] = {}
         self.summary_title_labels: dict[str, QLabel] = {}
         items = [
@@ -309,11 +322,10 @@ class MainWindow(QMainWindow):
             value = QLabel("0")
             value.setAlignment(Qt.AlignmentFlag.AlignCenter)
             value.setMinimumWidth(80)
-            value_font = value.font()
-            value_font.setPixelSize(20)
-            value_font.setWeight(value_font.Weight.DemiBold)
-            value.setFont(value_font)
+            value.setProperty("role", "metric")
+            value.setProperty("zero", True)
             title = QLabel()
+            title.setProperty("role", "muted")
             title.setAlignment(Qt.AlignmentFlag.AlignCenter)
             box = QVBoxLayout()
             box.addWidget(value)
@@ -330,6 +342,7 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(self.action_group)
 
         form = QFormLayout()
+        form.setVerticalSpacing(8)
         self.action_form = form
         self.stage_input = ThemedComboBox()
         self.stage_input.addItem("", None)
@@ -350,6 +363,8 @@ class MainWindow(QMainWindow):
         self.type_checkboxes_layout = QVBoxLayout()
         for project_type in PROJECT_TYPES:
             checkbox = QCheckBox()
+            # Keeps the options readable when the window is at its minimum height.
+            checkbox.setMinimumHeight(CHECKBOX_MINIMUM_HEIGHT)
             checkbox.setChecked(
                 self.config is not None and project_type.key in self.config.project_types
             )
@@ -358,9 +373,11 @@ class MainWindow(QMainWindow):
             if getattr(project_type, "manual_version_required", False):
                 self.software_version_label = QLabel()
                 self.software_version_input = QLineEdit()
-                self.software_version_input.setMaximumWidth(150)
+                self.software_version_input.setProperty("role", "compact")
+                self.software_version_input.setFixedWidth(VERSION_INPUT_WIDTH)
                 self.software_version_input.textChanged.connect(self.on_software_version_changed)
                 version_row = QHBoxLayout()
+                version_row.setSpacing(6)
                 version_row.addWidget(checkbox)
                 version_row.addStretch()
                 version_row.addWidget(self.software_version_label)
@@ -388,12 +405,14 @@ class MainWindow(QMainWindow):
         layout.addLayout(form)
 
         self.generate_button = QPushButton()
+        self.generate_button.setProperty("role", "primary")
         self.generate_button.clicked.connect(self.generate_backup)
         layout.addWidget(self.generate_button)
         open_buttons = QHBoxLayout()
         self.open_atu_button = QPushButton()
         self.open_his_button = QPushButton()
         self.history_cleanup_button = QPushButton()
+        self.history_cleanup_button.setProperty("role", "ghost")
         self.open_atu_button.clicked.connect(
             lambda: self.open_folder(
                 self.config.atu_path if self.config else None,
@@ -415,23 +434,26 @@ class MainWindow(QMainWindow):
         return self.action_group
 
     def _load_config(self) -> AppConfig | None:
-        """Load config.json from the runtime folder when it exists."""
+        """Load the project configuration when it exists."""
 
-        if not self.config_path.exists():
-            get_logger("config").info("config.json not found: %s", self.config_path)
-            return None
+        path = self.config_store.path
         try:
-            config = load_config(self.config_path)
-            get_logger("config").info("config.json loaded: %s", self.config_path)
+            config = self.config_store.load()
+            if config is None:
+                get_logger("config").info("%s not found: %s", path.name, path)
+            else:
+                get_logger("config").info("%s loaded: %s", path.name, path)
             return config
         except Exception as exc:
-            get_logger("config").exception("Could not load config.json: %s", self.config_path)
+            get_logger("config").exception("Could not load %s: %s", path.name, path)
             QMessageBox.warning(self, ui_text("settings_invalid", self.language), str(exc))
             return None
 
     def _startup_sequence_needs_dialogs(self) -> bool:
         """Return whether startup instructions/settings should run before preview."""
 
+        if self.project_store is not None:
+            return False
         if not self.config:
             return True
         return self.config.show_startup_instructions
@@ -451,52 +473,6 @@ class MainWindow(QMainWindow):
             self.startup_sequence_active = False
         self.refresh_preview()
 
-    def _offer_previous_crash_diagnostics(self) -> None:
-        """Request consent before reading narrowly scoped Windows crash events."""
-
-        incident = pending_previous_session()
-        if incident is None:
-            return
-        try:
-            approximate_time = datetime.fromisoformat(
-                incident.last_seen_at.replace("Z", "+00:00")
-            ).astimezone().strftime("%d/%m/%Y %H:%M:%S")
-        except ValueError:
-            approximate_time = incident.last_seen_at
-        display_path = incident.executable.replace("\\", "\\\u200b").replace("/", "/\u200b")
-        answer = question_yes_no(
-            self,
-            title=ui_text("crash_diagnostics_consent_title", self.language),
-            text=ui_text("crash_diagnostics_consent_message", self.language).format(
-                time=approximate_time,
-                path=display_path,
-            ),
-            language=self.language,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            self.logger.info("User declined Windows crash diagnostic collection")
-            resolve_pending_incident()
-            return
-
-        try:
-            events = collect_windows_crash_diagnostics(incident)
-            append_windows_crash_diagnostics(incident, events)
-            message_key = "crash_diagnostics_found" if events else "crash_diagnostics_none"
-            QMessageBox.information(
-                self,
-                ui_text("crash_diagnostics_result_title", self.language),
-                ui_text(message_key, self.language).format(count=len(events)),
-            )
-        except Exception:
-            self.logger.exception("Could not collect approved Windows crash diagnostics")
-            QMessageBox.warning(
-                self,
-                ui_text("crash_diagnostics_result_title", self.language),
-                ui_text("crash_diagnostics_failed", self.language),
-            )
-        finally:
-            resolve_pending_incident()
-
     def _show_startup_instructions_if_needed(self) -> None:
         """Show usage guidance unless the user opted out in config.json."""
 
@@ -514,7 +490,7 @@ class MainWindow(QMainWindow):
                 self.config,
                 show_startup_instructions=False,
             )
-            save_config(self.config_path, self.config)
+            self.config_store.save(self.config)
         else:
             self.pending_show_startup_instructions = False
 
@@ -531,15 +507,18 @@ class MainWindow(QMainWindow):
                 self.config,
                 language=self.language,
             )
-            save_config(self.config_path, self.config)
+            self.config_store.save(self.config)
         self.retranslate_ui()
 
     def open_settings(self) -> None:
         """Open the settings dialog and refresh the preview after saving."""
 
         self.logger.info("Opening settings dialog")
+        if self.project_store is not None:
+            self._open_project_settings(self.project_store)
+            return
         dialog = SettingsWindow(
-            config_path=self.config_path,
+            config_path=self.config_store.path,
             config=self.config,
             language=self.language,
             theme=self.theme_preference,
@@ -548,123 +527,71 @@ class MainWindow(QMainWindow):
         dialog.saved.connect(self.on_settings_saved)
         dialog.exec()
 
-    def open_help_document(self) -> None:
-        """Open the public user help document with the system default browser."""
+    def _open_project_settings(self, project_store: ProjectConfigStore) -> None:
+        """Edit the open project and apply its folders to this window."""
 
-        url = help_document_url(self.language)
-        if not QDesktopServices.openUrl(QUrl(url)):
-            QMessageBox.warning(
-                self,
-                ui_text("help", self.language),
-                ui_text("help_open_failed", self.language).format(url=url),
-            )
-
-    def _start_update_check(self) -> None:
-        """Start the background update checker if one is not already running."""
-
-        if self.update_thread is not None:
+        dialog = ProjectDialog(
+            store=project_store.store,
+            project=project_store.project,
+            language=self.language,
+            parent=self,
+        )
+        if dialog.exec() != ProjectDialog.DialogCode.Accepted or dialog.project is None:
             return
+        project_store.project = dialog.project
+        self.project_dir = dialog.project.project_dir
+        config = project_store.load()
+        if config is not None:
+            self._update_window_title()
+            self.on_settings_saved(config)
 
-        self.logger.info(
-            "Starting update check using the native operating-system TLS trust store"
-        )
-        self.update_thread = QThread(self)
-        self.update_worker = UpdateCheckWorker()
-        self.update_worker.moveToThread(self.update_thread)
-        self.update_thread.started.connect(self.update_worker.run)
-        self.update_worker.finished.connect(self._on_update_check_finished)
-        self.update_worker.failed.connect(self._on_update_check_failed)
-        self.update_worker.finished.connect(self.update_worker.deleteLater)
-        self.update_worker.failed.connect(self.update_worker.deleteLater)
-        self.update_worker.finished.connect(self.update_thread.quit)
-        self.update_worker.failed.connect(self.update_thread.quit)
-        self.update_thread.finished.connect(self.update_thread.deleteLater)
-        self.update_thread.finished.connect(self._clear_update_worker)
-        self.update_thread.start()
+    def _update_window_title(self) -> None:
+        """Show the project name first so it is visible in the taskbar."""
 
-    def _on_update_check_finished(self, result) -> None:
-        """Show the update notice only when a newer release exists."""
+        if self.project_store is None:
+            self.setWindowTitle(APP_DISPLAY_NAME)
+        else:
+            self.setWindowTitle(f"{self.project_store.project.name} - {APP_DISPLAY_NAME}")
 
-        self.logger.info(
-            "Update check finished: current=%s, latest=%s, available=%s",
-            result.current_version,
-            result.latest_version,
-            result.update_available,
-        )
-        if not result.update_available:
-            self.latest_release_url = None
-            self.latest_release_page_url = None
-            self.update_available_label.setVisible(False)
+    def _is_busy(self) -> bool:
+        """Return whether a backup or its OneDrive check is still running."""
+
+        return self.backup_thread is not None or self.sync_thread is not None
+
+    def request_projects(self) -> None:
+        """Go to the project list unless a backup is running."""
+
+        if self._is_busy():
+            self.log_output.appendPlainText(ui_text("project_busy", self.language))
             return
+        self.projects_requested.emit()
 
-        self.latest_release_url = result.release_url
-        self.latest_release_page_url = result.release_page_url
-        self._set_update_available_text()
-        self.update_available_label.setToolTip(
-            ui_text("update_available_tooltip", self.language).format(
-                version=result.latest_version
-            )
-        )
-        self.update_available_label.setVisible(True)
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        """Keep the window open while files are being written."""
 
-    def _on_update_check_failed(self, _message: str) -> None:
-        """Keep startup quiet when update checks fail."""
-
-        self.logger.info("Update check failed silently: %s", _message)
-        self.latest_release_url = None
-        self.latest_release_page_url = None
-        self.update_available_label.setVisible(False)
-
-    def _set_update_available_text(self) -> None:
-        """Render download and release-notes links in the update notice."""
-
-        if not self.latest_release_url or not self.latest_release_page_url:
+        if self._is_busy():
+            event.ignore()
             return
-        self.update_available_label.setText(
-            f'<a href="{self.latest_release_url}" '
-            f'style="color:{alert_color(self.current_theme)}; '
-            f'text-decoration:none; font-weight:600;">'
-            f'{ui_text("update_available", self.language)}</a>'
-            f'&nbsp;&nbsp;<a href="{self.latest_release_page_url}" '
-            f'style="text-decoration:underline;">'
-            f'{ui_text("update_whats_new", self.language)}</a>'
-        )
+        super().closeEvent(event)
+        if self.project_store is not None and not self.retiring:
+            self.project_closed.emit()
 
-    def _clear_update_worker(self) -> None:
-        """Release update worker/thread references after completion."""
+    def retire(self) -> None:
+        """Hide this window and delete it after its worker threads stop."""
 
-        self.logger.info("Update worker thread stopped")
-        self.update_thread = None
-        self.update_worker = None
+        self.retiring = True
+        self.preview_refresh_timer.stop()
+        self.preview_refresh_pending = False
+        self.hide()
+        self._delete_when_idle()
 
-    def open_latest_release(self, url: str | None = None) -> None:
-        """Open the latest release URL in the default browser."""
+    def _delete_when_idle(self) -> None:
+        """Avoid destroying a QThread that is still planning a preview."""
 
-        target = url or self.latest_release_url
-        if target:
-            QDesktopServices.openUrl(QUrl(target))
-
-    def show_license_notice(self) -> None:
-        """Show a compact copyright and license notice."""
-
-        dialog = QDialog(self)
-        dialog.setWindowTitle(ui_text("license", self.language))
-        layout = QVBoxLayout(dialog)
-        label = QLabel(
-            ui_text("license_message", self.language).format(url=repository_url())
-        )
-        label.setTextFormat(Qt.TextFormat.RichText)
-        label.setWordWrap(True)
-        label.setOpenExternalLinks(True)
-        label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
-            | Qt.TextInteractionFlag.LinksAccessibleByMouse
-        )
-        layout.addWidget(label)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
-        buttons.accepted.connect(dialog.accept)
-        layout.addWidget(buttons)
-        dialog.exec()
+        if self.preview_thread is not None or self.update_thread is not None:
+            QTimer.singleShot(RETIRE_POLL_MS, self._delete_when_idle)
+            return
+        self.deleteLater()
 
     def on_settings_saved(self, config: AppConfig) -> None:
         """Update in-memory configuration after the settings dialog saves."""
@@ -681,7 +608,7 @@ class MainWindow(QMainWindow):
                 config,
                 show_startup_instructions=self.pending_show_startup_instructions,
             )
-            save_config(self.config_path, self.config)
+            self.config_store.save(self.config)
             self.pending_show_startup_instructions = None
         # On first run the checkbox may have been changed before config.json existed.
         self.on_onedrive_sync_toggled(self.onedrive_sync_checkbox.isChecked())
@@ -703,7 +630,8 @@ class MainWindow(QMainWindow):
             )
             return
         dialog = HistoryCleanupWindow(
-            config_path=self.config_path,
+            config_path=self.config_store.path,
+            save_action=self.config_store.save,
             config=self.config,
             language=self.language,
             parent=self,
@@ -714,6 +642,8 @@ class MainWindow(QMainWindow):
     def refresh_preview(self) -> None:
         """Schedule a preview refresh without blocking the GUI."""
 
+        if self.retiring:
+            return
         selected_project_types = self._selected_project_types()
         manual_project_type = self._manual_version_project_type(selected_project_types)
         self._set_software_version_visible(manual_project_type is not None)
@@ -920,7 +850,8 @@ class MainWindow(QMainWindow):
         answer = question_yes_no(
             self,
             title=ui_text("confirm_execution", self.language),
-            text=execution_confirmation_message(
+            text=self._project_context_text()
+            + execution_confirmation_message(
                 summary,
                 fix_duplicates=fix_duplicates,
                 language=self.language,
@@ -932,6 +863,21 @@ class MainWindow(QMainWindow):
             return
 
         self._start_backup_worker(fix_duplicates)
+
+    def _project_context_text(self) -> str:
+        """Name the target project so a backup never goes to the wrong one."""
+
+        if self.project_store is None or not self.config:
+            return ""
+        return (
+            ui_text("project_confirm_context", self.language).format(
+                name=self.project_store.project.name,
+                folder=self.project_dir,
+                atu=self.config.atu_path,
+                his=self.config.his_path,
+            )
+            + "\n\n"
+        )
 
     def _prepare_onedrive_verification(self) -> None:
         """Decide whether this batch waits for OneDrive, rechecking the folders now."""
@@ -1484,7 +1430,7 @@ class MainWindow(QMainWindow):
         if not self.config or self.config.verify_onedrive_sync == checked:
             return
         self.config = replace(self.config, verify_onedrive_sync=checked)
-        save_config(self.config_path, self.config)
+        self.config_store.save(self.config)
 
     def _save_selected_project_types(self) -> None:
         """Store the current project type checkbox state in config.json."""
@@ -1497,7 +1443,7 @@ class MainWindow(QMainWindow):
                 key for key, checkbox in self.type_checkboxes.items() if checkbox.isChecked()
             ),
         )
-        save_config(self.config_path, self.config)
+        self.config_store.save(self.config)
 
     def _selected_stage(self) -> str | None:
         """Return selected fixed stage or normalized free description."""
@@ -1570,7 +1516,7 @@ class MainWindow(QMainWindow):
                 self.config,
                 software_versions=software_versions,
             )
-            save_config(self.config_path, self.config)
+            self.config_store.save(self.config)
         self.refresh_preview()
 
     def _software_version_overrides(self) -> dict[str, str]:
@@ -1606,7 +1552,7 @@ class MainWindow(QMainWindow):
                 self.config,
                 language=self.language,
             )
-            save_config(self.config_path, self.config)
+            self.config_store.save(self.config)
         self.retranslate_ui()
         if self.current_plans or self.atu_duplicate_plans:
             self._show_plans(self.current_plans, self.atu_duplicate_plans)
@@ -1631,7 +1577,7 @@ class MainWindow(QMainWindow):
                 self.config,
                 theme=self.theme_preference,
             )
-            save_config(self.config_path, self.config)
+            self.config_store.save(self.config)
         self.retranslate_ui()
         if self.current_plans or self.atu_duplicate_plans:
             self._show_plans(self.current_plans, self.atu_duplicate_plans)
@@ -1644,25 +1590,34 @@ class MainWindow(QMainWindow):
     def _set_summary(self, summary) -> None:
         """Update the numeric summary strip."""
 
-        self.summary_labels["total"].setText(str(summary.total))
-        self.summary_labels["stored"].setText(str(summary.stored))
-        self.summary_labels["replaced_current"].setText(str(summary.replaced_current))
-        self.summary_labels["archived_history"].setText(str(summary.archived_history))
-        self.summary_labels["atu_duplicates"].setText(str(summary.atu_duplicates))
-        self.summary_labels["sha_conflicts"].setText(str(summary.sha_conflicts))
-        self.summary_labels["skipped_older"].setText(str(summary.skipped_older))
-        self.summary_labels["already_current"].setText(str(summary.already_current))
+        for key, label in self.summary_labels.items():
+            self._set_metric(label, getattr(summary, key))
+
+    def _set_metric(self, label: QLabel, value: int) -> None:
+        """Show a counter, dimmed when it is zero."""
+
+        label.setText(str(value))
+        label.setProperty("zero", value == 0)
+        # Qt reads property selectors again only after a new polish.
+        label.style().unpolish(label)
+        label.style().polish(label)
 
     def _set_summary_empty(self) -> None:
         """Reset all summary counters to zero."""
 
         for label in self.summary_labels.values():
-            label.setText("0")
+            self._set_metric(label, 0)
 
     def retranslate_ui(self) -> None:
         """Apply the current language to visible labels and buttons."""
 
-        self.current_folder_title.setText(ui_text("current_folder", self.language))
+        self.projects_button.setText(ui_text("projects_back", self.language))
+        self.projects_button.setToolTip(ui_text("projects_back_tooltip", self.language))
+        if self.project_store is None:
+            self.current_folder_title.setText(ui_text("current_folder", self.language))
+        else:
+            self.current_folder_title.setText(self.project_store.project.name)
+            self.project_dir_label.set_full_text(str(self.project_dir))
         self.language_button.setToolTip(ui_text("language_tooltip", self.language))
         theme_key = (
             "theme_dark_tooltip" if self.current_theme == "light" else "theme_light_tooltip"
@@ -1680,7 +1635,7 @@ class MainWindow(QMainWindow):
         )
         if self.update_available_label.isVisible():
             self._set_update_available_text()
-        self.summary_group.setTitle(ui_text("summary", self.language))
+        self.summary_group.setAccessibleName(ui_text("summary", self.language))
         self.preview_group.setTitle(ui_text("preview", self.language))
         self.preview_loading_label.setText(ui_text("preview_loading", self.language))
         self.action_group.setTitle(ui_text("execution", self.language))
@@ -1723,56 +1678,10 @@ class MainWindow(QMainWindow):
         self.generate_button.setText(ui_text("generate_backups", self.language))
         self.open_atu_button.setText(ui_text("open_atu", self.language))
         self.open_his_button.setText(ui_text("open_his", self.language))
+        if self.config:
+            self.open_atu_button.setToolTip(str(self.config.atu_path))
+            self.open_his_button.setToolTip(str(self.config.his_path))
         self.history_cleanup_button.setText(ui_text("history_cleanup", self.language))
-
-    def open_folder(self, folder: Path | None, label_key: str) -> None:
-        """Open a configured folder, asking before recreating missing paths."""
-
-        if not folder:
-            return
-
-        label = ui_text(label_key, self.language)
-        target = folder.expanduser().resolve(strict=False)
-        if target.exists() and not target.is_dir():
-            QMessageBox.warning(
-                self,
-                ui_text("storage_paths_invalid_title", self.language),
-                ui_text("storage_folder_not_directory", self.language).format(
-                    label=label,
-                    path=target,
-                ),
-            )
-            return
-
-        if not target.exists():
-            answer = question_yes_no(
-                self,
-                title=ui_text("storage_folder_missing_title", self.language),
-                text=ui_text("storage_folder_missing_message", self.language).format(
-                    label=label,
-                    path=target,
-                ),
-                language=self.language,
-                default_button=QMessageBox.StandardButton.No,
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
-            try:
-                target.mkdir(parents=True, exist_ok=True)
-            except OSError as exc:
-                QMessageBox.critical(
-                    self,
-                    ui_text("storage_paths_invalid_title", self.language),
-                    ui_text("storage_paths_create_failed", self.language).format(error=exc),
-                )
-                return
-
-        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(target))):
-            QMessageBox.warning(
-                self,
-                ui_text("storage_paths_invalid_title", self.language),
-                ui_text("storage_folder_open_failed", self.language).format(path=target),
-            )
 
 
 def _pending_files_text(paths: tuple[Path, ...]) -> str:
