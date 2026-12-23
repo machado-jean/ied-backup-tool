@@ -251,7 +251,6 @@ class ProjectDialog(_FormDialog):
             atu_path=atu,
             his_path=his,
             language=self.language,
-            warn_synced_folders=False,
         ):
             return
 
@@ -290,7 +289,13 @@ class ProjectDialog(_FormDialog):
         blank = ProjectRecord(name=folder.name, project_dir=folder)
         if self.base is None:
             return blank
-        return replace(self.base, project_id=blank.project_id, last_opened="")
+        return replace(
+            self.base,
+            project_id=blank.project_id,
+            last_opened="",
+            active=True,
+            synced_folder_notified=False,
+        )
 
     def _show_duplicate(self, existing: ProjectRecord) -> None:
         self._show_save_error(

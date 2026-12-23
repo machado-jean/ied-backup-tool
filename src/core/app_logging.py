@@ -5,11 +5,9 @@ from __future__ import annotations
 import json
 import logging
 import os
-import subprocess
 import sys
 import threading
 import uuid
-import xml.etree.ElementTree as ET
 from collections import defaultdict
 from ctypes import WinDLL, byref, create_unicode_buffer, wintypes
 from dataclasses import dataclass
@@ -17,11 +15,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 LOGGER_NAME = "ied_backup_manager"
+CRASH_LOGGER_NAME = f"{LOGGER_NAME}.crash"
 LOG_DIR_NAME = "IED Backup Manager"
 SESSION_DIR_NAME = "sessions"
+# Suffix given by ``self_updater`` to the executable that is being replaced.
+REPLACED_EXECUTABLE_SUFFIX = ".old"
 LEGACY_SESSION_STATE_NAME = "session-state.json"
 LEGACY_PENDING_INCIDENT_NAME = "pending-incident.json"
-CRASH_EVENT_WINDOW = timedelta(minutes=2)
 SESSION_RETENTION = timedelta(days=30)
 MAX_PENDING_SESSIONS_PER_EXECUTABLE = 20
 PROCESS_START_TOLERANCE = timedelta(seconds=2)
@@ -40,22 +40,9 @@ class PreviousSessionIncident:
     marker_path: str = ""
 
 
-@dataclass(frozen=True)
-class WindowsCrashDiagnostic:
-    """Sanitized fields copied from a matching Windows Application event."""
-
-    timestamp: str
-    event_id: int
-    provider: str
-    application: str
-    module: str
-    exception_code: str
-    report_id: str
-
-
 _current_session: dict[str, object] | None = None
 _current_session_path: Path | None = None
-_pending_incident: PreviousSessionIncident | None = None
+_pending_incidents: tuple[PreviousSessionIncident, ...] = ()
 
 
 class _SessionContextFilter(logging.Filter):
@@ -116,10 +103,10 @@ def app_data_dir() -> Path:
     return base / LOG_DIR_NAME
 
 
-def pending_previous_session() -> PreviousSessionIncident | None:
-    """Return an unresolved abnormal previous session, when one exists."""
+def pending_previous_sessions() -> tuple[PreviousSessionIncident, ...]:
+    """Return the sessions that did not close normally, newest first."""
 
-    return _pending_incident
+    return _pending_incidents
 
 
 def touch_application_session() -> None:
@@ -150,88 +137,12 @@ def mark_application_session_clean(exit_code: int) -> None:
         get_logger("diagnostics").exception("Could not remove clean session marker")
 
 
-def resolve_pending_incident() -> None:
-    """Mark the pending incident as handled, whether consent was granted or denied."""
+def resolve_incident(incident: PreviousSessionIncident) -> None:
+    """Forget a session that was already checked."""
 
-    global _pending_incident
-    marker_path = Path(_pending_incident.marker_path) if _pending_incident else None
-    _pending_incident = None
-    if marker_path is None:
-        return
-    try:
-        marker_path.unlink(missing_ok=True)
-    except OSError:
-        get_logger("diagnostics").exception("Could not remove pending incident marker")
-
-
-def collect_windows_crash_diagnostics(
-    incident: PreviousSessionIncident,
-) -> list[WindowsCrashDiagnostic]:
-    """Read matching Windows events in a narrow interval after explicit consent."""
-
-    if sys.platform != "win32":
-        return []
-    center = _parse_utc(incident.last_seen_at)
-    start = center - CRASH_EVENT_WINDOW
-    end = center + CRASH_EVENT_WINDOW
-    query = (
-        "*[System[(EventID=1000 or EventID=1001) and "
-        f"TimeCreated[@SystemTime>='{_event_time(start)}' and "
-        f"@SystemTime<='{_event_time(end)}']]]"
-    )
-    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    result = subprocess.run(
-        [
-            "wevtutil.exe",
-            "qe",
-            "Application",
-            f"/q:{query}",
-            "/f:xml",
-            "/rd:true",
-            "/c:50",
-        ],
-        capture_output=True,
-        timeout=5,
-        creationflags=creation_flags,
-        check=False,
-    )
-    if result.returncode != 0:
-        detail = result.stderr.decode(errors="replace").strip()
-        raise RuntimeError(detail or f"wevtutil exited with code {result.returncode}")
-    return _parse_windows_events(result.stdout, incident)
-
-
-def append_windows_crash_diagnostics(
-    incident: PreviousSessionIncident,
-    events: list[WindowsCrashDiagnostic],
-) -> None:
-    """Append the user-approved, sanitized Windows event fields to the app log."""
-
-    logger = get_logger("diagnostics")
-    logger.warning(
-        "Previous application session ended unexpectedly: session=%s, "
-        "started=%s, last_seen=%s, executable=%s, pid=%s",
-        incident.session_id,
-        incident.started_at,
-        incident.last_seen_at,
-        incident.executable,
-        incident.pid,
-    )
-    if not events:
-        logger.warning("No matching Windows crash events found in the approved time window")
-        return
-    for event in events:
-        logger.warning(
-            "Windows crash event: time=%s, event_id=%s, provider=%s, "
-            "application=%s, module=%s, exception=%s, report_id=%s",
-            event.timestamp,
-            event.event_id,
-            event.provider,
-            event.application,
-            event.module,
-            event.exception_code,
-            event.report_id,
-        )
+    global _pending_incidents
+    _pending_incidents = tuple(item for item in _pending_incidents if item != incident)
+    _remove_marker(Path(incident.marker_path), get_logger("diagnostics"))
 
 
 def session_dir() -> Path:
@@ -255,13 +166,12 @@ def get_logger(name: str) -> logging.Logger:
 def _start_session_tracking(logger: logging.Logger) -> None:
     """Clean stale markers, detect a same-path incident, and start this session."""
 
-    global _current_session, _current_session_path, _pending_incident
+    global _current_session, _current_session_path, _pending_incidents
     _retire_legacy_session_markers(logger)
     directory = session_dir()
     directory.mkdir(parents=True, exist_ok=True)
     executable = str(Path(sys.argv[0]).resolve(strict=False))
-    candidates = _clean_and_collect_sessions(directory, executable, logger)
-    _pending_incident = candidates[0] if candidates else None
+    _pending_incidents = tuple(_clean_and_collect_sessions(directory, executable, logger))
 
     now = _utc_now_text()
     identity = _running_process_identity(os.getpid())
@@ -278,13 +188,13 @@ def _start_session_tracking(logger: logging.Logger) -> None:
     }
     _current_session_path = session_file(session_id)
     _write_json(_current_session_path, _current_session)
-    if _pending_incident:
-        logger.warning(
-            "Previous session ended unexpectedly near %s: executable=%s, pid=%s; "
-            "awaiting diagnostic consent",
-            _pending_incident.last_seen_at,
-            _pending_incident.executable,
-            _pending_incident.pid,
+    for incident in _pending_incidents:
+        logger.info(
+            "Session did not close normally near %s: session=%s, pid=%s; "
+            "checking for a recorded failure",
+            incident.last_seen_at,
+            incident.session_id,
+            incident.pid,
         )
 
 
@@ -307,7 +217,7 @@ def _clean_and_collect_sessions(
             _remove_marker(marker, logger)
             continue
         try:
-            last_seen = _parse_utc(str(data["last_seen_at"]))
+            last_seen = parse_utc(str(data["last_seen_at"]))
             int(data["pid"])
         except (TypeError, ValueError):
             logger.warning("Removing invalid session marker: %s", marker)
@@ -362,10 +272,15 @@ def _session_is_active(data: dict[str, object]) -> bool:
     expected_started_at = str(data.get("process_started_at", ""))
     if not expected_executable or not expected_started_at:
         return False
-    if _normalized_path(process_executable) != _normalized_path(expected_executable):
+    # An update renames the running executable, and Windows reports the new name while the
+    # previous version waits for this one to open.
+    if _normalized_path(process_executable) not in (
+        _normalized_path(expected_executable),
+        _normalized_path(expected_executable + REPLACED_EXECUTABLE_SUFFIX),
+    ):
         return False
     try:
-        difference = abs(_parse_utc(process_started_at) - _parse_utc(expected_started_at))
+        difference = abs(parse_utc(process_started_at) - parse_utc(expected_started_at))
     except ValueError:
         return False
     return difference <= PROCESS_START_TOLERANCE
@@ -447,53 +362,6 @@ def _normalized_path(value: str) -> str:
     return os.path.normcase(os.path.abspath(value))
 
 
-def _parse_windows_events(
-    raw_xml: bytes,
-    incident: PreviousSessionIncident,
-) -> list[WindowsCrashDiagnostic]:
-    """Parse and filter concatenated wevtutil event XML."""
-
-    if not raw_xml.strip():
-        return []
-    root = ET.fromstring(b"<Events>" + raw_xml + b"</Events>")
-    namespace = {"e": "http://schemas.microsoft.com/win/2004/08/events/event"}
-    expected_name = Path(incident.executable).name.casefold()
-    expected_path = str(Path(incident.executable)).casefold()
-    events: list[WindowsCrashDiagnostic] = []
-    for node in root.findall("e:Event", namespace):
-        system = node.find("e:System", namespace)
-        if system is None:
-            continue
-        event_id_node = system.find("e:EventID", namespace)
-        provider_node = system.find("e:Provider", namespace)
-        time_node = system.find("e:TimeCreated", namespace)
-        if event_id_node is None or not event_id_node.text:
-            continue
-        values = {
-            item.get("Name", ""): item.text or ""
-            for item in node.findall("e:EventData/e:Data", namespace)
-        }
-        event_id = int(event_id_node.text)
-        application = values.get("AppName", values.get("P1", ""))
-        app_path = values.get("AppPath", "")
-        if application.casefold() != expected_name:
-            continue
-        if app_path and app_path.casefold() != expected_path:
-            continue
-        events.append(
-            WindowsCrashDiagnostic(
-                timestamp=time_node.get("SystemTime", "") if time_node is not None else "",
-                event_id=event_id,
-                provider=provider_node.get("Name", "") if provider_node is not None else "",
-                application=application,
-                module=values.get("ModuleName", values.get("P4", "")),
-                exception_code=values.get("ExceptionCode", values.get("P8", "")),
-                report_id=values.get("IntegratorReportId", values.get("ReportId", "")),
-            )
-        )
-    return events
-
-
 def _read_json(path: Path) -> dict[str, object] | None:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -514,19 +382,17 @@ def _utc_now_text() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _parse_utc(value: str) -> datetime:
+def parse_utc(value: str) -> datetime:
+    """Read a stored time as UTC."""
+
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     return parsed.astimezone(timezone.utc)
-
-
-def _event_time(value: datetime) -> str:
-    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
 def _install_exception_hooks() -> None:
     """Install process-wide exception hooks once logging is configured."""
 
-    logger = get_logger("crash")
+    logger = logging.getLogger(CRASH_LOGGER_NAME)
     original_excepthook = sys.excepthook
     original_threading_excepthook = threading.excepthook
 

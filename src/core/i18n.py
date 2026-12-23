@@ -43,6 +43,7 @@ MESSAGE_TEXT = {
 UI_TEXT = {
     "pt_BR": {
         "filter_all": "Todos",
+        "filter_inactive": "Inativos",
         "filter_ok": "Em dia",
         "filter_pending": "Pendentes",
         "filter_atu_newer": "ATU mais atual",
@@ -51,6 +52,7 @@ UI_TEXT = {
         "project_select_hint": "Selecione um projeto",
         "project_status": "Status",
         "status_checking": "Verificando...",
+        "status_inactive": "Inativo: o status não é verificado.",
         "status_checked_at": "Verificado às {time}",
         "projects_refresh_tooltip": "Verificar o status de todos os projetos agora (F5)",
         "status_ok": "Tudo certo: o ATU tem o backup mais recente.",
@@ -112,6 +114,12 @@ UI_TEXT = {
         "project_duplicate": "Duplicar",
         "project_open": "Abrir",
         "project_edit_action": "Editar",
+        "project_deactivate": "Desativar",
+        "project_deactivate_tooltip": (
+            "Mantém o projeto no fim da lista, sem verificar o status. Nenhum arquivo muda."
+        ),
+        "project_activate": "Reativar",
+        "project_activate_tooltip": "Volta o projeto para os ativos e verifica o status.",
         "project_remove": "Remover da lista",
         "project_find_existing": "Localizar existentes",
         "projects_title": "Projetos",
@@ -171,26 +179,13 @@ UI_TEXT = {
         "continue_question": "Continuar?",
         "close": "Fechar",
         "current_folder": "Pasta atual",
-        "crash_diagnostics_consent_message": (
-            "A execução anterior terminou inesperadamente por volta de {time}.\n\n"
-            "Local da execução:\n{path}\n\n"
-            "Você permite consultar os eventos do Windows em uma janela de ±2 minutos "
-            "e anexar ao log local somente os registros relacionados ao "
-            "IED Backup Manager?\n\n"
-            "Nenhum dado será enviado automaticamente e não é necessário acesso de administrador."
+        "failure_notice_title": "O programa encontrou um erro",
+        "failure_notice_message": (
+            "Na última vez, o IED Backup Manager encontrou um erro e não fechou "
+            "normalmente ({time}).\n\n"
+            "Os detalhes estão nos logs, só neste computador. Nada foi enviado."
         ),
-        "crash_diagnostics_consent_title": "Diagnóstico de encerramento inesperado",
-        "crash_diagnostics_failed": (
-            "Não foi possível consultar os eventos do Windows. O motivo foi registrado "
-            "no log da aplicação."
-        ),
-        "crash_diagnostics_found": (
-            "Foram anexados {count} evento(s) do Windows ao log local da aplicação."
-        ),
-        "crash_diagnostics_none": (
-            "Nenhum evento do Windows relacionado ao aplicativo foi encontrado nesse horário."
-        ),
-        "crash_diagnostics_result_title": "Diagnóstico concluído",
+        "failure_notice_open_logs": "Abrir pasta dos logs",
         "destination": "Destino",
         "duplicate_files_found": "Foram encontrados arquivos antigos duplicados em ATU:",
         "duplicates_question": "Deseja mover esses arquivos problemáticos para HIS?",
@@ -373,16 +368,18 @@ UI_TEXT = {
         "storage_paths_missing_message": (
             "As seguintes pastas não existem:\n\n{paths}\n\nDeseja criá-las agora?"
         ),
+        "large_files_message": "Arquivos com mais de {limit} MB neste backup:\n\n{details}",
+        "large_files_more": "- e mais {count}",
+        "sort_tooltip": "Clique para ordenar: crescente, decrescente e ordem padrão.",
         "storage_paths_missing_title": "Criar pastas ATU/HIS",
         "storage_paths_nested_message": (
             "{detail}\n\nEssa configuração pode confundir o versionamento. Deseja continuar?"
         ),
         "storage_paths_nested_title": "Atenção aos caminhos ATU/HIS",
         "storage_paths_synced_message": (
-            "As seguintes pastas parecem estar em diretórios sincronizados:\n\n"
+            "As seguintes pastas são sincronizadas com a nuvem:\n\n"
             "{details}\n\n"
-            "Se houver arquivos grandes, bloqueados ou sincronização pendente, "
-            "o backup pode demorar, falhar ou o aplicativo pode parecer travado."
+            "Arquivos grandes ou envio pendente podem deixar o backup mais lento."
         ),
         "storage_paths_synced_title": "Pasta sincronizada detectada",
         "stage": "Etapa",
@@ -435,10 +432,12 @@ UI_TEXT = {
         "timestamp": "Data/Hora",
         "total": "Total",
         "type": "Tipos",
-        "update_available": "Nova versão disponível! Clique para baixar.",
+        "update_available": "Versão {version} disponível",
         "update_available_tooltip": "Clique para baixar a versão {version}.",
         "update_whats_new": "O que há de novo?",
-        "update_install": "Versão {version} disponível. Atualizar agora",
+        "update_install": "Atualizar agora",
+        "update_download": "Baixar",
+        "update_done": "Programa atualizado e reiniciado na versão {version}",
         "update_install_tooltip": "Baixa a nova versão, troca o executável e reabre o programa.",
         "update_title": "Atualização",
         "update_downloading": "Baixando a versão {version}...\n{received} de {total} MB",
@@ -453,6 +452,7 @@ UI_TEXT = {
     },
     "en_US": {
         "filter_all": "All",
+        "filter_inactive": "Inactive",
         "filter_ok": "Up to date",
         "filter_pending": "Pending",
         "filter_atu_newer": "ATU newer",
@@ -461,6 +461,7 @@ UI_TEXT = {
         "project_select_hint": "Select a project",
         "project_status": "Status",
         "status_checking": "Checking...",
+        "status_inactive": "Inactive: the status is not checked.",
         "status_checked_at": "Checked at {time}",
         "projects_refresh_tooltip": "Check the status of every project now (F5)",
         "status_ok": "All good: ATU has the latest backup.",
@@ -522,6 +523,13 @@ UI_TEXT = {
         "project_duplicate": "Duplicate",
         "project_open": "Open",
         "project_edit_action": "Edit",
+        "project_deactivate": "Deactivate",
+        "project_deactivate_tooltip": (
+            "Keeps the project at the end of the list, without checking its status. "
+            "No file changes."
+        ),
+        "project_activate": "Reactivate",
+        "project_activate_tooltip": "Returns the project to the active ones and checks its status.",
         "project_remove": "Remove from list",
         "project_find_existing": "Find existing",
         "projects_title": "Projects",
@@ -579,24 +587,13 @@ UI_TEXT = {
         "continue_question": "Continue?",
         "close": "Close",
         "current_folder": "Current folder",
-        "crash_diagnostics_consent_message": (
-            "The previous execution ended unexpectedly around {time}.\n\n"
-            "Execution location:\n{path}\n\n"
-            "Do you allow the application to query Windows events in a ±2-minute window "
-            "and append only records related to IED Backup Manager to the local log?\n\n"
-            "No data will be sent automatically, and administrator access is not required."
+        "failure_notice_title": "The app ran into an error",
+        "failure_notice_message": (
+            "Last time, IED Backup Manager ran into an error and did not close "
+            "normally ({time}).\n\n"
+            "The details are in the logs, only on this computer. Nothing was sent."
         ),
-        "crash_diagnostics_consent_title": "Unexpected exit diagnostics",
-        "crash_diagnostics_failed": (
-            "Windows events could not be queried. The reason was recorded in the application log."
-        ),
-        "crash_diagnostics_found": (
-            "{count} Windows event(s) were appended to the local application log."
-        ),
-        "crash_diagnostics_none": (
-            "No Windows events related to the application were found at that time."
-        ),
-        "crash_diagnostics_result_title": "Diagnostics complete",
+        "failure_notice_open_logs": "Open log folder",
         "destination": "Destination",
         "duplicate_files_found": "Older duplicate files were found in ATU:",
         "duplicates_question": "Do you want to move these problematic files to HIS?",
@@ -777,16 +774,18 @@ UI_TEXT = {
         "storage_paths_missing_message": (
             "The following folders do not exist:\n\n{paths}\n\nDo you want to create them now?"
         ),
+        "large_files_message": "Files larger than {limit} MB in this backup:\n\n{details}",
+        "large_files_more": "- and {count} more",
+        "sort_tooltip": "Click to sort: ascending, descending, and default order.",
         "storage_paths_missing_title": "Create ATU/HIS folders",
         "storage_paths_nested_message": (
             "{detail}\n\nThis configuration may confuse versioning. Do you want to continue?"
         ),
         "storage_paths_nested_title": "Check ATU/HIS paths",
         "storage_paths_synced_message": (
-            "The following folders appear to be inside synced directories:\n\n"
+            "The following folders are synced with the cloud:\n\n"
             "{details}\n\n"
-            "If files are large, locked, or waiting for sync, the backup may take longer, "
-            "fail, or the application may appear frozen."
+            "Large files or pending uploads can make the backup slower."
         ),
         "storage_paths_synced_title": "Synced folder detected",
         "stage": "Stage",
@@ -839,10 +838,12 @@ UI_TEXT = {
         "timestamp": "Date/Time",
         "total": "Total",
         "type": "Types",
-        "update_available": "New version available! Click to download.",
+        "update_available": "Version {version} available",
         "update_available_tooltip": "Click to download version {version}.",
         "update_whats_new": "What's new?",
-        "update_install": "Version {version} available. Update now",
+        "update_install": "Update now",
+        "update_download": "Download",
+        "update_done": "The app was updated and restarted on version {version}",
         "update_install_tooltip": (
             "Downloads the new version, replaces the executable, and reopens the app."
         ),

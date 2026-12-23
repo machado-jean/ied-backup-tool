@@ -60,12 +60,16 @@ Files`, which requires an administrator to install and update.
   - Red: the project folder, `ATU`, or `HIS` was not found, or the configuration
     is incomplete.
   - Gray: check in progress.
-- **All, Up to date, Pending, ATU newer, and With problems:** show how many projects have each
-  status and filter the list.
+- **All, Up to date, Pending, ATU newer, With problems, and Inactive:** show how
+  many projects are in each group and filter the list.
 - **Last backup:** date of the newest ZIP of the project in the `ATU` folder.
 - **Folder, ATU, and HIS:** open the matching folder in File Explorer. The path
   and status reason of the selected project are shown below the list.
 - **Duplicate:** creates a project with the settings of another one.
+- **Deactivate:** keeps the registration of a finished project, with its folder, `ATU`,
+  `HIS`, and settings. The app stops checking its folders, and it appears with a gray
+  name, at the end of the status order and in the **Inactive** filter. The shortcuts
+  and the **Open** button still work. To bring it back, click **Reactivate**.
 - **Remove from list:** deletes only the registration and its settings. The
   project files, `ATU`, and `HIS` are not changed.
 - **Your details:** first and last name used in every project.
@@ -87,6 +91,13 @@ In a shared folder, first check whether someone else still uses the file.
 Statuses are checked when the app opens, when you return to the list, and every 2
 minutes while it is open. To check right away, use **Refresh** or F5. The time of the
 last check is shown to the right of the filters.
+
+Click the `Status`, `Project`, or `Last backup` title to sort: the first click is
+ascending, the second is descending, and the third returns to the default order. One
+column sorts at a time. The default order starts with the projects with problems,
+followed by ATU newer, pending, up to date, and inactive, alphabetically in each
+group.
+Projects without the information stay at the end, and the choice is remembered.
 
 The status compares names and dates without opening the files. The preview remains
 the complete check, including SHA256 conflicts.
@@ -237,8 +248,10 @@ Default rule:
 
 - Large files can take time to compress and copy.
 - OneDrive, SharePoint, or similar synced folders may delay or lock files.
-  When ATU or HIS is in one of them, the "Synced folder detected" warning
-  appears when you click **Generate backups**, not when you save the settings.
+  When ATU or HIS is in one of them, the "Synced folder detected" notice
+  appears when you click **Generate backups**: once per project, and whenever the
+  backup has a file larger than 100 MB. It closes with `OK` or by itself after
+  15 seconds.
 - Files opened in engineering tools may be locked by Windows.
 - The project is always identified by the text before the first underscore.
 - Old ZIPs without `IEDS-BACKUP-INFO.txt` remain compatible, but do not provide
@@ -276,11 +289,12 @@ The application keeps a separate marker for each session. UUID, PID, process
 start time, and executable path distinguish copies running at the same time. An
 active instance or a copy running from another path does not trigger an alert in
 the current copy. If a same-path session disappears without recording a normal
-exit, the next startup also shows its location and asks for consent before
-querying the Windows Application log. When authorized, only events 1000/1001
-near that time and matching the executable are copied into the local log. The
-query does not require UAC, does not access dumps, and does not upload data.
-Answering `No` prevents the query and dismisses that incident.
+exit, the next startup checks by itself whether there was an error: in the
+application log and in Windows events 1000 (crash) and 1002 (hang) of that same
+process. The app shows a notice, with a button to open the log folder, only when
+it finds an error. Nothing appears if the computer was turned off or the app was
+forced to close. The query does not require UAC, does not access dumps, and does
+not upload data.
 
 Clean and handled markers are removed immediately. Other pending markers expire
 after 30 days and are limited to 20 per executable path. The daily log remains a

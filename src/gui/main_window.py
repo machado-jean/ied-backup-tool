@@ -33,6 +33,7 @@ from src.config.project_store import (
     LOCAL_CONFIG_NAME,
     LocalConfigStore,
     ProjectConfigStore,
+    ProjectStoreError,
 )
 from src.core.app_logging import (
     get_logger,
@@ -52,6 +53,7 @@ from src.core.history_cleanup import plan_history_cleanup
 from src.core.i18n import DEFAULT_LANGUAGE, message_label, status_label, ui_text
 from src.core.naming import BackupStage, normalize_stage
 from src.core.onedrive_sync import DEFAULT_START_TIMEOUT_SECONDS, SyncWaitResult, is_in_onedrive
+from src.core.path_validation import synced_folder_labels
 from src.core.project_types.base import ProjectType, ProjectVersionRequiredError
 from src.core.project_types.registry import PROJECT_TYPES, get_project_type
 from src.core.storage import (
@@ -69,16 +71,19 @@ from src.gui.backup_application_service import (
     summarize_preview,
 )
 from src.gui.backup_confirmation import (
+    LARGE_FILE_MB,
     duplicate_problem_files,
     execution_confirmation_message,
     integrity_conflict_details,
+    large_files_text,
+    large_source_files,
 )
 from src.gui.backup_worker import BackupExecutionWorker, BackupProgressEvent
 from src.gui.elided_label import ElidedLabel
 from src.gui.execution_summary_dialog import show_execution_summary_dialog
 from src.gui.history_cleanup_window import HistoryCleanupWindow
 from src.gui.language_button import configure_language_button
-from src.gui.message_box import ask_software_choice, question_yes_no
+from src.gui.message_box import ask_software_choice, question_yes_no, show_timed_notice
 from src.gui.onedrive_sync_worker import OneDriveSyncWorker
 from src.gui.preview_table import populate_preview_table, source_files_text
 from src.gui.preview_worker import PreviewWorker
@@ -464,7 +469,6 @@ class MainWindow(AppWindowMixin, QMainWindow):
         self.logger.info("Running startup dialogs")
         self.startup_sequence_active = True
         try:
-            self._offer_previous_crash_diagnostics()
             self._show_startup_instructions_if_needed()
             if not self.config:
                 self.logger.info("Opening settings because config is missing")
@@ -815,13 +819,15 @@ class MainWindow(AppWindowMixin, QMainWindow):
                 return
         if not self._resolve_software_choices():
             return
-        summary = summarize_preview(self.current_plans, self.atu_duplicate_plans)
+        # A preview refresh may finish while a dialog is open. Only the confirmed plans run.
+        plans, duplicate_plans = self.current_plans, self.atu_duplicate_plans
+        summary = summarize_preview(plans, duplicate_plans)
         if summary.sha_conflicts:
             QMessageBox.warning(
                 self,
                 ui_text("integrity_conflicts_title", self.language),
                 ui_text("integrity_conflicts_found", self.language).format(
-                    details=integrity_conflict_details(self.current_plans)
+                    details=integrity_conflict_details(plans)
                 ),
             )
             return
@@ -834,13 +840,14 @@ class MainWindow(AppWindowMixin, QMainWindow):
             )
             return
 
+        self._notify_synced_folders(plans)
         fix_duplicates = False
         if summary.atu_duplicates:
             answer = question_yes_no(
                 self,
                 title=ui_text("duplicates_title", self.language),
                 text=f"{ui_text('duplicate_files_found', self.language)}\n\n"
-                f"{duplicate_problem_files(self.atu_duplicate_plans)}\n\n"
+                f"{duplicate_problem_files(duplicate_plans)}\n\n"
                 f"{ui_text('duplicates_question', self.language)}",
                 language=self.language,
                 default_button=QMessageBox.StandardButton.No,
@@ -862,7 +869,7 @@ class MainWindow(AppWindowMixin, QMainWindow):
         if answer != QMessageBox.StandardButton.Yes:
             return
 
-        self._start_backup_worker(fix_duplicates)
+        self._start_backup_worker(plans, duplicate_plans, fix_duplicates)
 
     def _project_context_text(self) -> str:
         """Name the target project so a backup never goes to the wrong one."""
@@ -878,6 +885,32 @@ class MainWindow(AppWindowMixin, QMainWindow):
             )
             + "\n\n"
         )
+
+    def _notify_synced_folders(self, plans: list[BackupPlan]) -> None:
+        """Explain possible delays once per project, or again when a file is large."""
+
+        folders = synced_folder_labels(self.config.atu_path, self.config.his_path)
+        large_files = large_source_files(plans)
+        if not folders or (self.config.synced_folder_notified and not large_files):
+            return
+        text = ui_text("storage_paths_synced_message", self.language).format(
+            details="\n".join(f"- {folder}" for folder in folders)
+        )
+        if large_files:
+            text += "\n\n" + ui_text("large_files_message", self.language).format(
+                limit=LARGE_FILE_MB,
+                details=large_files_text(large_files, self.language),
+            )
+        show_timed_notice(
+            self, title=ui_text("storage_paths_synced_title", self.language), text=text
+        )
+        if not self.config.synced_folder_notified:
+            self.config = replace(self.config, synced_folder_notified=True)
+            try:
+                self.config_store.save(self.config)
+            except (OSError, ProjectStoreError):
+                # Showing the notice again later is better than stopping this backup.
+                self.logger.exception("Could not remember the synced folder notice")
 
     def _prepare_onedrive_verification(self) -> None:
         """Decide whether this batch waits for OneDrive, rechecking the folders now."""
@@ -980,6 +1013,8 @@ class MainWindow(AppWindowMixin, QMainWindow):
 
     def _start_backup_worker(
         self,
+        plans: list[BackupPlan],
+        duplicate_plans: list[AtuDuplicatePlan],
         fix_duplicates: bool,
     ) -> None:
         """Start backup execution in a worker thread."""
@@ -987,7 +1022,6 @@ class MainWindow(AppWindowMixin, QMainWindow):
         if not self.config:
             return
 
-        plans = self.current_plans
         self.cancel_requested = False
         self.logger.info("Backup execution starting: plans=%s", len(plans))
         self.progress_dialog = QProgressDialog(
@@ -1012,7 +1046,7 @@ class MainWindow(AppWindowMixin, QMainWindow):
         self.backup_thread = QThread(self)
         self.backup_worker = BackupExecutionWorker(
             plans=plans,
-            atu_duplicate_plans=self.atu_duplicate_plans,
+            atu_duplicate_plans=duplicate_plans,
             atu_path=self.config.atu_path,
             his_path=self.config.his_path,
             fix_duplicates=fix_duplicates,
@@ -1633,8 +1667,7 @@ class MainWindow(AppWindowMixin, QMainWindow):
             "QPushButton { border: none; padding: 0; font-weight: 600; }"
             "QPushButton:hover { text-decoration: underline; }"
         )
-        if self.update_available_label.isVisible():
-            self._set_update_available_text()
+        self._refresh_update_notice()
         self.summary_group.setAccessibleName(ui_text("summary", self.language))
         self.preview_group.setTitle(ui_text("preview", self.language))
         self.preview_loading_label.setText(ui_text("preview_loading", self.language))

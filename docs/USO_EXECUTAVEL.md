@@ -60,12 +60,16 @@ qualquer pasta sua e não precisa de permissão de administrador. Evite
   - Vermelha: pasta do projeto, `ATU` ou `HIS` não encontrada, ou configuração
     incompleta.
   - Cinza: verificação em andamento.
-- **Todos, Em dia, Pendentes, ATU mais atual e Com problema:** mostram quantos projetos há em cada
-  status e filtram a lista.
+- **Todos, Em dia, Pendentes, ATU mais atual, Com problema e Inativos:** mostram
+  quantos projetos há em cada grupo e filtram a lista.
 - **Último backup:** data do ZIP mais recente do projeto na pasta `ATU`.
 - **Pasta, ATU e HIS:** abrem a pasta correspondente no Explorador de Arquivos.
   O caminho e o motivo do status do projeto selecionado aparecem abaixo da lista.
 - **Duplicar:** cria um projeto com os ajustes de outro.
+- **Desativar:** mantém o registro de um projeto encerrado, com pasta, `ATU`, `HIS`
+  e ajustes. O programa deixa de verificar suas pastas, e ele aparece com o nome em
+  cinza, no fim da ordem por status e no filtro **Inativos**. Os atalhos e o botão
+  **Abrir** continuam funcionando. Para voltar, clique em **Reativar**.
 - **Remover da lista:** apaga somente o cadastro e seus ajustes. Os arquivos do
   projeto, `ATU` e `HIS` não são alterados.
 - **Seus dados:** nome e sobrenome usados em todos os projetos.
@@ -87,6 +91,12 @@ compartilhada, confirme antes se outra pessoa ainda usa o arquivo.
 Os status são verificados ao abrir o programa, ao voltar para a lista e a cada 2
 minutos com ela aberta. Para verificar na hora, use **Atualizar** ou F5. O horário da
 última verificação aparece à direita dos filtros.
+
+Clique no título `Status`, `Projeto` ou `Último backup` para ordenar: o primeiro
+clique é crescente, o segundo decrescente e o terceiro volta à ordem padrão. Uma
+coluna ordena por vez. A ordem padrão começa pelos projetos com problema, seguidos
+de ATU mais atual, pendentes, em dia e inativos, com ordem alfabética em cada grupo.
+Projetos sem a informação ficam no fim, e a escolha é lembrada.
 
 O status compara nomes e datas, sem abrir os arquivos. A prévia continua sendo a
 conferência completa, inclusive de conflitos de SHA256.
@@ -219,9 +229,10 @@ cuidados de privacidade.
 
 Ao abrir o aplicativo, ele consulta o último release público no GitHub.
 
-Se existir uma versão mais recente, o aviso `Atualizar agora` aparece no canto
+Se existir uma versão mais recente, o botão `Atualizar agora` aparece no canto
 inferior esquerdo. Ao clicar, o programa baixa o novo executável, confere o SHA256
-publicado no GitHub, troca o arquivo e reabre. Se algo falhar, a versão atual é
+publicado no GitHub, troca o arquivo e reabre. Ao reabrir, o rodapé informa que o
+programa foi atualizado e reiniciado, com a versão instalada. Se algo falhar, a versão atual é
 mantida e a página de download é aberta no navegador. O link
 `O que há de novo?` abre a página específica do release para consultar as
 alterações antes de baixar.
@@ -701,16 +712,16 @@ sem confirmação.
 - Cada execução usa um marcador próprio com UUID, PID, horário de início e
   caminho. Instâncias simultâneas ou abertas em pastas diferentes não se
   sobrescrevem. Se uma sessão do mesmo caminho desaparecer sem registrar saída
-  normal, a próxima abertura mostra o local e pode pedir autorização para
-  consultar somente os eventos 1000/1001 do Windows próximos daquele horário.
-  A consulta não exige UAC e nenhuma informação é enviada automaticamente.
+  normal, a próxima abertura verifica sozinha o log e os eventos 1000 e 1002 do
+  Windows daquele processo, e só avisa se encontrar um erro. A consulta não
+  exige UAC e nenhuma informação é enviada.
 - Marcadores limpos ou já tratados são removidos imediatamente. Os demais
   expiram após 30 dias e são limitados a 20 por caminho do executável.
 
 ## 18. Atualização de versão
 
 Com a lista de projetos, basta trocar um executável; os cadastros são mantidos.
-A partir da versão 2.0.0, clique em `Atualizar agora` no aviso de nova versão. Não é
+A partir da versão 2.0.0, clique no botão `Atualizar agora`, no rodapé. Não é
 preciso administrador se você puder gravar na pasta do executável. A atualização não
 começa durante um backup, e o antivírus ou a política da empresa podem bloqueá-la.
 

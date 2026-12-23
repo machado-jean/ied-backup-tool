@@ -43,6 +43,7 @@ class AppConfig:
     show_startup_instructions: bool = True
     history_cleanup: HistoryCleanupConfig = HistoryCleanupConfig()
     verify_onedrive_sync: bool = True
+    synced_folder_notified: bool = False
 
     def __post_init__(self) -> None:
         """Keep legacy collaborator input and split name fields synchronized."""
@@ -93,6 +94,7 @@ def save_config(path: Path, config: AppConfig) -> None:
             "retention_days": config.history_cleanup.retention_days,
         },
         "verify_onedrive_sync": config.verify_onedrive_sync,
+        "synced_folder_notified": config.synced_folder_notified,
     }
     if config.theme is not None:
         payload["theme"] = config.theme
@@ -142,6 +144,7 @@ def parse_config(raw: dict[str, Any]) -> AppConfig:
         show_startup_instructions=show_startup_instructions,
         history_cleanup=history_cleanup,
         verify_onedrive_sync=verify_onedrive_sync,
+        synced_folder_notified=raw.get("synced_folder_notified") is True,
     )
 
 

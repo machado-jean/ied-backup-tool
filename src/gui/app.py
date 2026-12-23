@@ -219,6 +219,9 @@ def _run_app() -> int:
     app.processEvents()
     logger.info("Scheduling startup dialogs")
     startup_dialogs()
+    window.check_previous_failures()
+    if args.after_update:
+        window.show_update_done()
     schedule_update_cleanup(app)
     if args.smoke_test_exit_ms is not None:
         QTimer.singleShot(max(args.smoke_test_exit_ms, 0), app.quit)

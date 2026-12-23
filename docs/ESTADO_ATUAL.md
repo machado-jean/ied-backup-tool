@@ -7,15 +7,15 @@ Atualizado em: **23 de dezembro de 2026**.
 ## Produto vigente
 
 - aplicação: IED Backup Manager;
-- versão publicada: **2.0.0**;
-- versão pronta para publicar, em `src/version.py`: **2.0.1**;
+- versão publicada: **2.0.1**;
+- versão pronta para publicar, em `src/version.py`: **2.0.2**;
 - branch principal: `master`;
 - plataforma: Windows 10/11;
 - runtime de desenvolvimento/CI: Python 3.13;
 - GUI: PySide6;
 - distribuição: executável único `IED_Backup_Manager.exe` por PyInstaller.
 
-O README descreve v2.0.1 como a versão atual. O histórico dos marcos e
+O README descreve v2.0.2 como a versão atual. O histórico dos marcos e
 as funções implementadas estão em `PLANO_MELHORIAS.md` e nas releases do GitHub.
 
 ## Capacidades consolidadas
@@ -30,7 +30,7 @@ as funções implementadas estão em `PLANO_MELHORIAS.md` e nas releases do GitH
 - workers para prévia e execução;
 - cancelamento em limites seguros;
 - interface PT-BR/English e temas claro/escuro;
-- logs, detecção de encerramento inesperado e diagnóstico consentido;
+- logs e aviso na abertura seguinte somente quando houve erro ou travamento real;
 - consulta e download passivos de nova versão;
 - verificação opcional de sincronismo com o OneDrive ao final do lote;
 - CI Windows com Ruff e Pytest;
@@ -44,6 +44,12 @@ O núcleo está em `src/core/`, os adaptadores em
 `ARQUITETURA.md`.
 
 ## Última validação observada
+
+A **v2.0.1** foi publicada em 23 de dezembro de 2026 pelo publicador controlado:
+commit `08fe7f6`, tag `v2.0.1`, CI de `master` e da tag aprovados e arquivos do
+GitHub com os mesmos hashes do build local. O mantenedor atualizou da 2.0.0 para a
+2.0.1 com `Atualizar agora`, a primeira atualização real pelo GitHub, e ela
+funcionou.
 
 Em 23 de dezembro de 2026, na v2.0.1:
 
@@ -98,8 +104,8 @@ aprovados. O GitHub Release contém `IED_Backup_Manager.exe` (SHA256
 `1e39b1df…fcfa`) e `SHA256SUMS.txt`, com hashes iguais aos do build local.
 
 A troca do executável foi testada localmente, com um servidor simulado. A primeira
-atualização real pelo GitHub só será possível na versão seguinte à 2.0.0, inclusive
-o comportamento com antivírus corporativo.
+atualização real pelo GitHub, da 2.0.0 para a 2.0.1, funcionou. O comportamento com
+antivírus corporativo ainda não foi observado.
 
 ## Versão 2.0.1
 
@@ -112,6 +118,22 @@ O mantenedor testou o beta `2.0.1-beta.1` e relatou que funcionou. A versão tra
 - uma falha depois que o backup anterior chegou ao `HIS` não deixa o `ATU` vazio;
 - `config.json` e cadastros são gravados por substituição, e cada cadastro tem uma cópia
   `.bak`, usada se o original estiver danificado.
+
+## Versão 2.0.2
+
+Em 23 de dezembro de 2026, Ruff e Pytest (**339 testes**) foram aprovados. O
+mantenedor testou os betas até a `2.0.2-beta.5` e relatou que funcionaram muito bem.
+A versão traz:
+
+- reinício por atualização informado no rodapé, no lugar do falso aviso de
+  encerramento inesperado, e `Atualizar agora` como botão;
+- aviso de pasta sincronizada uma vez por projeto, com fechamento automático, e de
+  novo somente com arquivo acima de 100 MB;
+- verificação automática de falhas da sessão anterior, sem pergunta
+  ([ADR 013](decisions/013-automatic-failure-check.md));
+- ordenação da lista pelo título das colunas; por padrão, problemas primeiro;
+- projetos inativos, que mantêm o cadastro, ficam fora da verificação e aparecem no
+  fim da ordem por status.
 
 ## Próxima prioridade conhecida
 

@@ -50,6 +50,7 @@ limites estão na [ADR 011](decisions/011-central-project-list.md).
 - `onedrive_sync.py`: leitura local do estado de sincronismo dos arquivos
   gravados pelo lote em `ATU` e `HIS`;
 - `app_logging.py`: logs e marcadores de sessão para diagnóstico;
+- `crash_diagnostics.py`: verifica se a sessão interrompida teve erro real;
 - `update_checker.py`: consulta passiva ao release mais recente;
 - `self_updater.py`: baixa, confere e troca o executável, com volta (ADR 012).
 
@@ -85,6 +86,7 @@ Trabalho potencialmente demorado ocorre em workers:
 - `onedrive_sync_worker.py`: aguarda o sincronismo dos arquivos do lote com o
   OneDrive;
 - `update_worker.py`: consulta atualizações;
+- `failure_checker.py`: verifica falhas da sessão anterior;
 - `self_update.py`: conduz a atualização clicada pelo usuário e a reabertura;
 - `folder_search_worker.py`: procura pastas com `config.json` para importar;
 - `app_style.py`: estilo comum a todas as janelas nos temas claro e escuro, com

@@ -2,10 +2,54 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from src.core.backup_models import BackupStatus
 from src.core.i18n import ui_text
 from src.gui.backup_application_service import executable_backup_count
 from src.gui.preview_table import source_files_text
+
+LARGE_FILE_MB = 100
+MAX_LARGE_FILES_LISTED = 5
+WRITTEN_STATUSES = (
+    BackupStatus.STORED,
+    BackupStatus.REPLACED_CURRENT,
+    BackupStatus.ARCHIVED_HISTORY,
+)
+
+
+def large_source_files(plans) -> list[tuple[Path, int]]:
+    """Return the files above the size limit that this batch will write, largest first."""
+
+    sizes: dict[Path, int] = {}
+    for plan in plans:
+        if plan.status not in WRITTEN_STATUSES:
+            continue
+        for path in plan.source_files or (plan.source_file,):
+            try:
+                sizes[path] = path.stat().st_size
+            except OSError:
+                # The backup itself reports a file that cannot be read.
+                continue
+    limit = LARGE_FILE_MB * 1024 * 1024
+    large = [(path, size) for path, size in sizes.items() if size > limit]
+    return sorted(large, key=lambda item: item[1], reverse=True)
+
+
+def large_files_text(files: list[tuple[Path, int]], language: str) -> str:
+    """List the largest files and count the remaining ones."""
+
+    lines = [
+        f"- {path.name} ({size / (1024 * 1024):.0f} MB)"
+        for path, size in files[:MAX_LARGE_FILES_LISTED]
+    ]
+    if len(files) > MAX_LARGE_FILES_LISTED:
+        lines.append(
+            ui_text("large_files_more", language).format(
+                count=len(files) - MAX_LARGE_FILES_LISTED
+            )
+        )
+    return "\n".join(lines)
 
 
 def integrity_conflict_details(plans) -> str:

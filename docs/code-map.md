@@ -60,7 +60,7 @@ Decisões: ADR 005 e ADR 011.
 | Lista de projetos | `projects_window.py`, `project_dialog.py`, `found_projects_dialog.py`, `status_dot.py` | `test_projects_window.py` |
 | Janela do projeto | `main_window.py`, `preview_table.py`, `backup_application_service.py` | `test_gui_presentation.py`, `test_backup_application_service.py` |
 | Confirmação, resumo e limpeza | `backup_confirmation.py`, `execution_summary_dialog.py`, `summary_text.py`, `history_cleanup_window.py` | `test_execution_summary_dialog.py` |
-| Configurações e instruções | `settings_window.py`, `storage_paths.py`, `startup_instructions.py` | `test_storage_paths_prompt.py`, `test_gui_presentation.py` |
+| Configurações e instruções | `settings_window.py`, `storage_paths.py`, `startup_instructions.py` | `test_path_validation.py`, `test_gui_presentation.py` |
 | Workers | `preview_worker.py`, `backup_worker.py`, `onedrive_sync_worker.py`, `folder_search_worker.py`, `project_status_checker.py`, `update_worker.py` | `test_worker_lifecycle.py`, `test_backup_worker.py` |
 | Estilo e temas | `theme.py`, `app_style.py`, `assets/` | `test_gui_presentation.py`, `test_projects_window.py` |
 
@@ -75,8 +75,11 @@ Regra de agente: `.claude/rules/interface.md`.
 
 ## Diagnóstico e textos (`suporte`)
 
-- Logs e encerramento inesperado: `src/core/app_logging.py`, com
-  `test_app_logging.py`; `src/core/logger.py` atende a linha de comando.
+- Logs e marcador de cada sessão: `src/core/app_logging.py`, com
+  `test_app_logging.py`. Falha real na sessão anterior:
+  `src/core/crash_diagnostics.py`, chamado por `failure_checker.py`, com
+  `test_crash_diagnostics.py` (ADR 013). Janelas de aviso:
+  `src/gui/message_box.py`, com `test_message_box.py`. `src/core/logger.py` atende a linha de comando.
 - Coletor externo: `scripts/Collect-Diagnostics.ps1` e
   `scripts/COLETAR_DIAGNOSTICO.cmd`.
 - Textos em `pt_BR` e `en_US`: `src/core/i18n.py`, com `test_i18n.py`.

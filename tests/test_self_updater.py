@@ -5,6 +5,7 @@ import io
 import os
 import subprocess
 import time
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -26,9 +27,9 @@ from src.core.self_updater import (
     without_update_argument,
 )
 from src.core.update_checker import UpdateCheckResult
-from src.gui import app_window as app_window_module
 from src.gui import self_update as self_update_module
 from src.gui.main_window import MainWindow
+from src.version import APP_VERSION
 
 NEW = b"new version" * 100_000
 
@@ -199,18 +200,39 @@ def test_notice_installs_only_in_the_packaged_app_and_never_during_a_backup(
     monkeypatch.setattr(MainWindow, "schedule_update_check", lambda self: None)
     window = MainWindow(project_dir=tmp_path, auto_startup_dialogs=False)
     window._on_update_check_finished(_result())
-    assert app_window_module.INSTALL_UPDATE_LINK not in window.update_available_label.text()
+    assert window.update_button.text() == "Baixar"
 
     monkeypatch.setattr(self_updater.sys, "frozen", True, raising=False)
     window._on_update_check_finished(_result())
-    assert app_window_module.INSTALL_UPDATE_LINK in window.update_available_label.text()
+    assert window.update_button.text() == "Atualizar agora"
 
     messages = []
     monkeypatch.setattr(QMessageBox, "information", lambda *args: messages.append(args[-1]))
     monkeypatch.setattr(window, "_is_busy", lambda: True)
-    window.open_latest_release(app_window_module.INSTALL_UPDATE_LINK)
+    window.update_button.click()
     assert window.self_update is None
     assert "fim do backup" in messages[0]
+
+
+def test_restart_after_an_update_is_explained_until_a_newer_version_exists(
+    tmp_path: Path, monkeypatch
+) -> None:
+    _app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(MainWindow, "refresh_preview", lambda self: None)
+    monkeypatch.setattr(MainWindow, "schedule_update_check", lambda self: None)
+    window = MainWindow(project_dir=tmp_path, auto_startup_dialogs=False)
+    assert window.update_available_label.isHidden() and window.update_button.isHidden()
+
+    window.show_update_done()
+    window._on_update_check_finished(replace(_result(), update_available=False))
+
+    assert not window.update_available_label.isHidden() and window.update_button.isHidden()
+    assert f"reiniciado na versão {APP_VERSION}" in window.update_available_label.text()
+    assert f"/releases/tag/v{APP_VERSION}" in window.update_available_label.text()
+
+    window._on_update_check_finished(_result())
+    assert not window.update_button.isHidden()
+    assert "2.0.1 disponível" in window.update_available_label.text()
 
 
 def test_stop_updated_ignores_a_finished_process() -> None:

@@ -26,7 +26,7 @@
 
 Windows application for standardizing IED project backups, keeping the current
 backup in `ATU`, historical backups in `HIS`, and consistent ZIP names for
-technical traceability. Current version: `2.0.1`.
+technical traceability. Current version: `2.0.2`.
 
 - Executable usage guide: [docs/EXECUTABLE_USAGE.en.md](docs/EXECUTABLE_USAGE.en.md)
 - Operational help: [docs/HELP.en.md](docs/HELP.en.md)
@@ -100,7 +100,8 @@ items after confirmation.
 
 - Windows GUI with batch preview before execution.
 - Central [project list](docs/HELP.en.md#project-list) (v2.0.0), without
-  administrator rights, importing existing `config.json` files.
+  administrator rights, importing existing `config.json` files,
+  column sorting, and inactive projects.
 - Portuguese and English interface, saved in `config.json`.
 - Quick light/dark theme toggle; the first run follows the system and a manual
   choice is then saved in `config.json`.
@@ -120,8 +121,8 @@ items after confirmation.
 - Batch preview runs in the background to reduce freezes in large folders.
 - Daily local log for startup, preview, backup, and failure diagnostics.
 - Unexpected-exit detection with one marker per session, UUID/PID/start-time/
-  executable-path validation, and consent-based Windows event collection without
-  automatic uploads or UAC prompts.
+  executable-path validation, and a notice only after a real error or hang, without
+  uploads or UAC prompts.
 - Responsive execution with per-file progress and controlled cancellation.
 
 ## Supported Types

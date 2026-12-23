@@ -5,6 +5,7 @@ import pytest
 from src.core.path_validation import (
     StoragePathValidationError,
     create_missing_storage_paths,
+    synced_folder_labels,
     validate_storage_paths,
 )
 
@@ -55,19 +56,16 @@ def test_validate_storage_paths_warns_when_one_folder_is_nested(tmp_path: Path) 
     assert validation.nested_warning == f"HIS esta dentro de ATU: {his}"
 
 
-def test_validate_storage_paths_warns_for_synced_folders() -> None:
+def test_synced_folders_are_described() -> None:
     atu = Path("C:/Users/Usuario/OneDrive - Empresa/ATU")
     his = Path("C:/Backups/HIS")
 
-    validation = validate_storage_paths(atu, his)
+    expected = f"ATU: {atu.resolve(strict=False)} (OneDrive - Empresa)"
+    assert synced_folder_labels(atu, his) == (expected,)
 
-    assert validation.synced_warnings == (f"ATU: {atu.resolve(strict=False)} (OneDrive - Empresa)",)
 
-
-def test_validate_storage_paths_does_not_warn_for_regular_folders(tmp_path: Path) -> None:
+def test_regular_folders_are_not_described_as_synced(tmp_path: Path) -> None:
     atu = tmp_path / "ATU"
     his = tmp_path / "HIS"
 
-    validation = validate_storage_paths(atu, his)
-
-    assert validation.synced_warnings == ()
+    assert synced_folder_labels(atu, his) == ()

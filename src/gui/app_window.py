@@ -19,20 +19,21 @@ from PySide6.QtWidgets import (
 )
 
 from src.core.app_logging import (
-    append_windows_crash_diagnostics,
-    collect_windows_crash_diagnostics,
-    pending_previous_session,
-    resolve_pending_incident,
+    PreviousSessionIncident,
+    log_dir,
+    pending_previous_sessions,
+    resolve_incident,
 )
 from src.core.i18n import ui_text
 from src.core.self_updater import can_self_update
-from src.gui.message_box import question_yes_no
+from src.gui.failure_checker import FailureChecker
+from src.gui.message_box import confirm_open_logs, question_yes_no
 from src.gui.resources import help_document_url, repository_url
 from src.gui.self_update import SelfUpdate
-from src.gui.theme import alert_color
 from src.gui.update_worker import UpdateCheckWorker
+from src.version import APP_VERSION
 
-INSTALL_UPDATE_LINK = "update:install"
+FAILURE_NOTICE_RETRY_MS = 1000
 
 
 class AppWindowMixin:
@@ -49,19 +50,26 @@ class AppWindowMixin:
         self.update_worker: UpdateCheckWorker | None = None
         self.update_result = None
         self.self_update: SelfUpdate | None = None
-        self.latest_release_url: str | None = None
-        self.latest_release_page_url: str | None = None
+        self.update_done = False
+        self.failure_checker: FailureChecker | None = None
+        self.failed_sessions: tuple[PreviousSessionIncident, ...] = ()
 
     def _build_footer(self) -> QHBoxLayout:
         """Create the update notice and license button row."""
 
         footer = QHBoxLayout()
+        self.update_button = QPushButton()
+        self.update_button.setProperty("role", "primary")
+        self.update_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.update_button.clicked.connect(self._update_button_clicked)
+        self.update_button.setVisible(False)
+        footer.addWidget(self.update_button)
         self.update_available_label = QLabel()
         self.update_available_label.setTextFormat(Qt.TextFormat.RichText)
         self.update_available_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.LinksAccessibleByMouse
         )
-        self.update_available_label.linkActivated.connect(self.open_latest_release)
+        self.update_available_label.setOpenExternalLinks(True)
         self.update_available_label.setVisible(False)
         footer.addWidget(self.update_available_label)
         footer.addStretch()
@@ -89,51 +97,37 @@ class AppWindowMixin:
         height = max(self.minimumHeight(), min(available.height(), 720))
         self.resize(width, height)
 
-    def _offer_previous_crash_diagnostics(self) -> None:
-        """Request consent before reading narrowly scoped Windows crash events."""
+    def check_previous_failures(self) -> None:
+        """Look in the background for a real failure in the previous sessions."""
 
-        incident = pending_previous_session()
-        if incident is None:
+        incidents = pending_previous_sessions()
+        if not incidents or self.failure_checker is not None:
             return
-        try:
-            approximate_time = datetime.fromisoformat(
-                incident.last_seen_at.replace("Z", "+00:00")
-            ).astimezone().strftime("%d/%m/%Y %H:%M:%S")
-        except ValueError:
-            approximate_time = incident.last_seen_at
-        display_path = incident.executable.replace("\\", "\\\u200b").replace("/", "/\u200b")
-        answer = question_yes_no(
-            self,
-            title=ui_text("crash_diagnostics_consent_title", self.language),
-            text=ui_text("crash_diagnostics_consent_message", self.language).format(
-                time=approximate_time,
-                path=display_path,
-            ),
+        self.failure_checker = FailureChecker(self)
+        self.failure_checker.finished.connect(self._on_failures_checked)
+        self.failure_checker.start(incidents)
+
+    def _on_failures_checked(self, failed: tuple[PreviousSessionIncident, ...]) -> None:
+        self.failed_sessions = failed
+        if failed:
+            QTimer.singleShot(0, self._show_failure_notice)
+
+    def _show_failure_notice(self) -> None:
+        """Tell about the last failure once no other dialog or backup is in the way."""
+
+        if QApplication.activeModalWidget() is not None or self._is_busy():
+            QTimer.singleShot(FAILURE_NOTICE_RETRY_MS, self._show_failure_notice)
+            return
+        last_seen = datetime.fromisoformat(self.failed_sessions[0].last_seen_at)
+        open_logs = confirm_open_logs(
+            QApplication.activeWindow() or self,
+            time=last_seen.astimezone().strftime("%d/%m/%Y %H:%M"),
             language=self.language,
         )
-        if answer != QMessageBox.StandardButton.Yes:
-            self.logger.info("User declined Windows crash diagnostic collection")
-            resolve_pending_incident()
-            return
-
-        try:
-            events = collect_windows_crash_diagnostics(incident)
-            append_windows_crash_diagnostics(incident, events)
-            message_key = "crash_diagnostics_found" if events else "crash_diagnostics_none"
-            QMessageBox.information(
-                self,
-                ui_text("crash_diagnostics_result_title", self.language),
-                ui_text(message_key, self.language).format(count=len(events)),
-            )
-        except Exception:
-            self.logger.exception("Could not collect approved Windows crash diagnostics")
-            QMessageBox.warning(
-                self,
-                ui_text("crash_diagnostics_result_title", self.language),
-                ui_text("crash_diagnostics_failed", self.language),
-            )
-        finally:
-            resolve_pending_incident()
+        for incident in self.failed_sessions:
+            resolve_incident(incident)
+        if open_logs:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(log_dir())))
 
     def open_help_document(self) -> None:
         """Open the public user help document with the system default browser."""
@@ -178,54 +172,52 @@ class AppWindowMixin:
             result.latest_version,
             result.update_available,
         )
-        self.update_result = result
-        if not result.update_available:
-            self.latest_release_url = None
-            self.latest_release_page_url = None
-            self.update_available_label.setVisible(False)
-            return
-
-        self.latest_release_url = result.release_url
-        self.latest_release_page_url = result.release_page_url
-        self._set_update_available_text()
-        self.update_available_label.setToolTip(
-            ui_text(
-                "update_install_tooltip"
-                if can_self_update(result)
-                else "update_available_tooltip",
-                self.language,
-            ).format(version=result.latest_version)
-        )
-        self.update_available_label.setVisible(True)
+        self.update_result = result if result.update_available else None
+        self._refresh_update_notice()
 
     def _on_update_check_failed(self, _message: str) -> None:
         """Keep startup quiet when update checks fail."""
 
         self.logger.info("Update check failed silently: %s", _message)
-        self.latest_release_url = None
-        self.latest_release_page_url = None
-        self.update_available_label.setVisible(False)
+        self.update_result = None
+        self._refresh_update_notice()
 
-    def _set_update_available_text(self) -> None:
-        """Render download and release-notes links in the update notice."""
+    def show_update_done(self) -> None:
+        """Explain that the app restarted because of an update."""
 
-        if not self.latest_release_url or not self.latest_release_page_url:
-            return
-        if self.update_result is not None and can_self_update(self.update_result):
-            link = INSTALL_UPDATE_LINK
-            text = ui_text("update_install", self.language).format(
-                version=self.update_result.latest_version
+        self.update_done = True
+        self._refresh_update_notice()
+
+    def _refresh_update_notice(self) -> None:
+        """Show the available update or, without one, the update that was just installed."""
+
+        result = self.update_result
+        self.update_button.setVisible(result is not None)
+        self.update_available_label.setVisible(result is not None or self.update_done)
+        if result is not None:
+            installs = can_self_update(result)
+            text = ui_text("update_available", self.language).format(
+                version=result.latest_version
             )
+            page = result.release_page_url
+            self.update_button.setText(
+                ui_text("update_install" if installs else "update_download", self.language)
+            )
+            self.update_button.setToolTip(
+                ui_text(
+                    "update_install_tooltip" if installs else "update_available_tooltip",
+                    self.language,
+                ).format(version=result.latest_version)
+            )
+        elif self.update_done:
+            text = ui_text("update_done", self.language).format(version=APP_VERSION)
+            page = f"{repository_url()}/releases/tag/v{APP_VERSION}"
         else:
-            link = self.latest_release_url
-            text = ui_text("update_available", self.language)
+            return
+        # Qt keeps the link color of the previous theme when the text does not change.
+        self.update_available_label.clear()
         self.update_available_label.setText(
-            f'<a href="{link}" '
-            f'style="color:{alert_color(self.current_theme)}; '
-            f'text-decoration:none; font-weight:600;">'
-            f"{text}</a>"
-            f'&nbsp;&nbsp;<a href="{self.latest_release_page_url}" '
-            f'style="text-decoration:underline;">'
+            f'{text}&nbsp;&nbsp;<a href="{page}">'
             f'{ui_text("update_whats_new", self.language)}</a>'
         )
 
@@ -236,15 +228,15 @@ class AppWindowMixin:
         self.update_thread = None
         self.update_worker = None
 
-    def open_latest_release(self, url: str | None = None) -> None:
-        """Open the latest release URL in the default browser."""
+    def _update_button_clicked(self) -> None:
+        """Install the release, or open its download when this copy cannot be replaced."""
 
-        if url == INSTALL_UPDATE_LINK:
-            self.install_update()
+        if self.update_result is None:
             return
-        target = url or self.latest_release_url
-        if target:
-            QDesktopServices.openUrl(QUrl(target))
+        if can_self_update(self.update_result):
+            self.install_update()
+        else:
+            QDesktopServices.openUrl(QUrl(self.update_result.release_url))
 
     def _is_busy(self) -> bool:
         """Return whether files are being written; windows with backups override it."""

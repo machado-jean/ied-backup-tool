@@ -29,7 +29,6 @@ class StoragePathValidation:
     his_path: Path
     missing_paths: tuple[Path, ...] = ()
     nested_warning: str | None = None
-    synced_warnings: tuple[str, ...] = ()
 
 
 def validate_storage_paths(atu_path: Path, his_path: Path) -> StoragePathValidation:
@@ -48,14 +47,12 @@ def validate_storage_paths(atu_path: Path, his_path: Path) -> StoragePathValidat
             )
 
     nested_warning = _nested_warning(normalized_atu, normalized_his)
-    synced_warnings = _synced_warnings(normalized_atu, normalized_his)
     missing_paths = tuple(path for path in (normalized_atu, normalized_his) if not path.exists())
     return StoragePathValidation(
         atu_path=normalized_atu,
         his_path=normalized_his,
         missing_paths=missing_paths,
         nested_warning=nested_warning,
-        synced_warnings=synced_warnings,
     )
 
 
@@ -88,11 +85,14 @@ def _nested_warning(atu_path: Path, his_path: Path) -> str | None:
     return None
 
 
-def _synced_warnings(atu_path: Path, his_path: Path) -> tuple[str, ...]:
-    """Return warnings for storage paths inside common synced folders."""
+def synced_folder_labels(atu_path: Path, his_path: Path) -> tuple[str, ...]:
+    """Describe the storage paths that are inside common synced folders."""
 
     warnings = []
-    for label, path in (("ATU", atu_path), ("HIS", his_path)):
+    for label, path in (
+        ("ATU", _normalize_path(atu_path)),
+        ("HIS", _normalize_path(his_path)),
+    ):
         marker = _synced_folder_marker(path)
         if marker:
             warnings.append(f"{label}: {path} ({marker})")

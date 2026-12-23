@@ -9,7 +9,7 @@ from pathlib import Path
 from time import monotonic
 
 from PySide6.QtCore import QEvent, QFile, QPoint, Qt, QThread, QTimer
-from PySide6.QtGui import QColor, QIcon, QKeySequence
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -72,16 +72,31 @@ PROJECT_ID_ROLE = Qt.ItemDataRole.UserRole
 STATUS_COLUMN, NAME_COLUMN, BACKUP_COLUMN, SHORTCUTS_COLUMN = range(4)
 SHORTCUTS = (("project_shortcut", "project_dir"), ("", "atu_path"), ("", "his_path"))
 SHORTCUT_LABEL_KEYS = {"atu_path": "atu_folder", "his_path": "his_folder"}
+# Columns that sort the list and the name kept in the preferences.
+SORT_COLUMNS = {STATUS_COLUMN: "status", NAME_COLUMN: "name", BACKUP_COLUMN: "backup"}
+SORT_ARROWS = {False: " \u25b2", True: " \u25bc"}
+# What needs attention comes first, in the default order and in ascending status.
+STATUS_SORT_ORDER = (
+    StatusLevel.ERROR,
+    StatusLevel.ATU_NEWER,
+    StatusLevel.PENDING,
+    StatusLevel.OK,
+)
 OPEN_WINDOW_OFFSET = 32
 ROW_HEIGHT = 44
 SHORTCUT_PADDING = 24
-# Order and text of the status filters; ``None`` shows every project.
+INACTIVE_FILTER = "inactive"
+# Horizontal padding and border of the ``chip`` style, with a small margin.
+CHIP_PADDING = 30
+CHIP_ICON_GAP = 4
+# Order and text of the filters; ``None`` shows every project.
 STATUS_FILTERS = (
     (None, "filter_all"),
     (StatusLevel.OK, "filter_ok"),
     (StatusLevel.PENDING, "filter_pending"),
     (StatusLevel.ATU_NEWER, "filter_atu_newer"),
     (StatusLevel.ERROR, "filter_error"),
+    (INACTIVE_FILTER, "filter_inactive"),
 )
 MAX_ISSUES_SHOWN = 6
 # Returning to the list checks again, but not on every quick window switch.
@@ -105,6 +120,7 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         self.status_checker = ProjectStatusChecker(self)
         self.status_checker.checked.connect(self._on_status_checked)
         self.status_checker.finished.connect(self._show_check_state)
+        self.status_checker.finished.connect(self._apply_sort)
         self.last_status_check = 0.0
         self.last_check_finished: datetime | None = None
         self.status_timer = QTimer(self)
@@ -192,7 +208,7 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         chips = QHBoxLayout()
         chips.setSpacing(4)
         self.filter_group = QButtonGroup(self)
-        self.filter_buttons: dict[StatusLevel | None, QPushButton] = {}
+        self.filter_buttons: dict[StatusLevel | str | None, QPushButton] = {}
         for level, _key in STATUS_FILTERS:
             chip = QPushButton()
             chip.setProperty("role", "chip")
@@ -221,6 +237,7 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         self.table.setWordWrap(False)
         header = self.table.horizontalHeader()
         header.setHighlightSections(False)
+        header.sectionClicked.connect(self._cycle_sort)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(NAME_COLUMN, QHeaderView.ResizeMode.Stretch)
@@ -278,10 +295,17 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         self.edit_button.clicked.connect(self.edit_selected)
         self.duplicate_button = QPushButton()
         self.duplicate_button.clicked.connect(self.duplicate_selected)
+        self.active_button = QPushButton()
+        self.active_button.clicked.connect(self.toggle_selected_active)
         self.remove_button = QPushButton()
         self.remove_button.setProperty("role", "danger")
         self.remove_button.clicked.connect(self.remove_selected)
-        for button in (self.open_button, self.edit_button, self.duplicate_button):
+        for button in (
+            self.open_button,
+            self.edit_button,
+            self.duplicate_button,
+            self.active_button,
+        ):
             actions.addWidget(button)
         # Kept apart from the other actions to avoid a wrong click.
         actions.addStretch()
@@ -313,14 +337,7 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         self.refresh_button.setToolTip(ui_text("projects_refresh_tooltip", self.language))
         self._show_check_state()
         self.filter_input.setPlaceholderText(ui_text("projects_filter", self.language))
-        self.table.setHorizontalHeaderLabels(
-            [
-                ui_text("project_status", self.language),
-                ui_text("project", self.language),
-                ui_text("project_last_backup", self.language),
-                ui_text("project_shortcuts", self.language),
-            ]
-        )
+        self._show_header_labels()
         self.language_button.setIcon(QIcon(str(language_flag_path(self.language))))
         self.language_button.setToolTip(ui_text("language_tooltip", self.language))
         set_theme_button_state(self.theme_button, self.current_theme)
@@ -333,15 +350,16 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
             "QPushButton { border: none; padding: 0; font-weight: 600; }"
             "QPushButton:hover { text-decoration: underline; }"
         )
-        self._set_update_available_text()
+        self._refresh_update_notice()
 
     def reload_projects(self, select_id: str | None = None) -> None:
         """Read the list again and keep a useful selection."""
 
         listing = self.store.list_projects()
         self.projects = {project.project_id: project for project in listing.projects}
-        if select_id is None and listing.projects:
-            select_id = max(listing.projects, key=lambda item: item.last_opened).project_id
+        active = [project for project in listing.projects if project.active]
+        if select_id is None and active:
+            select_id = max(active, key=lambda item: item.last_opened).project_id
         self.table.setRowCount(0)
         for row, project in enumerate(listing.projects):
             self.table.insertRow(row)
@@ -385,8 +403,89 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
                 files=", ".join(str(path) for path in listing.invalid_files)
             )
         self._show_message(message)
+        self._apply_sort()
         self._apply_filter()
+        self._scroll_to_selection()
         self.check_statuses()
+
+    def _show_header_labels(self) -> None:
+        """Name the columns, with an arrow on the one that sorts the list."""
+
+        for column, key in enumerate(
+            ("project_status", "project", "project_last_backup", "project_shortcuts")
+        ):
+            text = ui_text(key, self.language)
+            name = SORT_COLUMNS.get(column)
+            if name is not None and name == self.settings.sort_column:
+                text += SORT_ARROWS[self.settings.sort_descending]
+            item = QTableWidgetItem(text)
+            if name is not None:
+                item.setToolTip(ui_text("sort_tooltip", self.language))
+            self.table.setHorizontalHeaderItem(column, item)
+
+    def _cycle_sort(self, column: int) -> None:
+        """Go from ascending to descending and back to the default order."""
+
+        name = SORT_COLUMNS.get(column)
+        if name is None:
+            return
+        if name != self.settings.sort_column:
+            self._save_preferences(sort_column=name, sort_descending=False)
+        elif not self.settings.sort_descending:
+            self._save_preferences(sort_descending=True)
+        else:
+            self._save_preferences(sort_column="", sort_descending=False)
+        self._show_header_labels()
+        self._apply_sort()
+        self._scroll_to_selection()
+
+    def _scroll_to_selection(self) -> None:
+        if self.table.selectedItems():
+            self.table.scrollToItem(self.table.item(self.table.currentRow(), NAME_COLUMN))
+
+    def _apply_sort(self) -> None:
+        """Move the visible rows; projects without the value stay at the end.
+
+        Inactive projects have no status, so they come last in the default order.
+        The rows are created by name, so equal values stay in alphabetical order.
+        """
+
+        selection_was_visible = self._selection_is_visible()
+        rows = range(self.table.rowCount())
+        keys = {row: self._sort_key(row) for row in rows}
+        order = sorted(
+            (row for row in rows if keys[row] is not None),
+            key=keys.get,
+            reverse=self.settings.sort_descending,
+        ) + sorted(
+            (row for row in rows if keys[row] is None),
+            key=lambda row: not self._project_at(row).active,
+        )
+        header = self.table.verticalHeader()
+        for position, row in enumerate(order):
+            header.moveSection(header.visualIndex(row), position)
+        if selection_was_visible:
+            self._scroll_to_selection()
+
+    def _selection_is_visible(self) -> bool:
+        items = self.table.selectedItems()
+        return bool(items) and self.table.viewport().rect().intersects(
+            self.table.visualItemRect(items[0])
+        )
+
+    def _project_at(self, row: int) -> ProjectRecord:
+        return self.projects[self.table.item(row, NAME_COLUMN).data(PROJECT_ID_ROLE)]
+
+    def _sort_key(self, row: int):
+        """Return the comparable value of a row, or None when it is unknown."""
+
+        project = self._project_at(row)
+        status = self.statuses.get(project.project_id)
+        if self.settings.sort_column == "backup":
+            return status.last_backup if status else None
+        if self.settings.sort_column == "name":
+            return project.name.casefold()
+        return STATUS_SORT_ORDER.index(status.level) if status else None
 
     def _show_message(self, message: str) -> None:
         self.status_label.setText(message)
@@ -396,8 +495,13 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         """Refresh every status in the background, keeping the known ones meanwhile."""
 
         self.last_status_check = monotonic()
-        self.status_checker.start(tuple(self.projects.values()))
+        self.status_checker.start(self._active_projects())
         self._show_check_state()
+
+    def _active_projects(self) -> tuple[ProjectRecord, ...]:
+        """Return the projects whose folders are still checked."""
+
+        return tuple(project for project in self.projects.values() if project.active)
 
     def _refresh_statuses_periodically(self) -> None:
         """Check again while the list is in use, without piling up slow checks."""
@@ -416,10 +520,11 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         running = self.status_checker.running
         if self.sender() is self.status_checker and not running:
             self.last_check_finished = datetime.now()
-        self.refresh_button.setEnabled(bool(self.projects) and not running)
+        active = bool(self._active_projects())
+        self.refresh_button.setEnabled(active and not running)
         if running:
             text = ui_text("status_checking", self.language)
-        elif self.projects and self.last_check_finished is not None:
+        elif active and self.last_check_finished is not None:
             text = ui_text("status_checked_at", self.language).format(
                 time=self.last_check_finished.strftime("%H:%M")
             )
@@ -443,13 +548,18 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         dot = self.table.item(row, STATUS_COLUMN)
         level = status.level if status else None
         dot.setForeground(QColor(STATUS_COLORS[self.current_theme][level]))
-        text = _status_text(status, self.language)
+        project = self._project_at(row)
+        if not project.active:
+            self.table.item(row, NAME_COLUMN).setForeground(
+                QApplication.palette().placeholderText()
+            )
+        text = _status_text(project, status, self.language)
         dot.setToolTip(text)
         dot.setData(Qt.ItemDataRole.AccessibleTextRole, text)
         last_backup = status.last_backup if status else None
         self.table.item(row, BACKUP_COLUMN).setText(_format_time(last_backup))
 
-    def _selected_filter(self) -> StatusLevel | None:
+    def _selected_filter(self) -> StatusLevel | str | None:
         return next(
             level for level, chip in self.filter_buttons.items() if chip.isChecked()
         )
@@ -461,11 +571,15 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         wanted = self._selected_filter()
         shown = 0
         for row in range(self.table.rowCount()):
-            project = self.projects[self.table.item(row, NAME_COLUMN).data(PROJECT_ID_ROLE)]
+            project = self._project_at(row)
             status = self.statuses.get(project.project_id)
-            visible = (
+            if wanted == INACTIVE_FILTER:
+                matches = not project.active
+            else:
+                matches = wanted is None or (status is not None and status.level == wanted)
+            visible = matches and (
                 text in project.name.casefold() or text in str(project.project_dir).casefold()
-            ) and (wanted is None or (status is not None and status.level == wanted))
+            )
             self.table.setRowHidden(row, not visible)
             shown += visible
         self.empty_label.setText(
@@ -479,16 +593,25 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         """Show how many projects are in each status."""
 
         levels = [
-            self.statuses[project_id].level
-            for project_id in self.projects
-            if project_id in self.statuses
+            self.statuses[project.project_id].level
+            for project in self._active_projects()
+            if project.project_id in self.statuses
         ]
+        total = len(self.projects)
+        counts = {None: total, INACTIVE_FILTER: total - len(self._active_projects())}
         for level, key in STATUS_FILTERS:
             chip = self.filter_buttons[level]
-            count = len(self.projects) if level is None else levels.count(level)
+            count = counts[level] if level in counts else levels.count(level)
             chip.setText(f"{ui_text(key, self.language)}  {count}")
-            if level is not None:
+            if level not in counts:
                 chip.setIcon(status_dot_icon(STATUS_COLORS[self.current_theme][level]))
+            # The selected chip is bold, and Qt keeps the width of the regular text.
+            bold = QFont(chip.font())
+            bold.setWeight(QFont.Weight.DemiBold)
+            icon_width = 0 if chip.icon().isNull() else chip.iconSize().width() + CHIP_ICON_GAP
+            chip.setMinimumWidth(
+                QFontMetrics(bold).horizontalAdvance(chip.text()) + icon_width + CHIP_PADDING
+            )
 
     def selected_project(self) -> ProjectRecord | None:
         """Return the visible selected project."""
@@ -513,22 +636,27 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
             self.reason_label.set_full_text("")
         else:
             self.name_label.set_full_text(project.name)
-            reason = _status_text(status, self.language)
-            first, *others = _issue_lines(status, self.language)
+            reason = _status_text(project, status, self.language)
+            first, *others = reason.splitlines()
+            if status is not None and status.issues:
+                first, *others = _issue_lines(status, self.language)
             self.reason_label.set_full_text(f"{first} (+{len(others)})" if others else first)
             self.reason_label.setToolTip(reason)
         for button in (
             self.open_button,
             self.edit_button,
             self.duplicate_button,
+            self.active_button,
             self.remove_button,
         ):
             button.setEnabled(enabled)
+        action = "project_deactivate" if project is None or project.active else "project_activate"
+        self.active_button.setText(ui_text(action, self.language))
+        self.active_button.setToolTip(ui_text(f"{action}_tooltip", self.language))
 
     def run_startup_dialogs(self) -> None:
-        """Show diagnostics consent and first-run guidance over the list."""
+        """Show first-run guidance over the list."""
 
-        self._offer_previous_crash_diagnostics()
         if not self.settings.show_startup_instructions:
             return
         dialog = StartupInstructionsDialog(language=self.language, central=True, parent=self)
@@ -611,6 +739,19 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
             self.statuses.pop(dialog.project.project_id, None)
             self.reload_projects(dialog.project.project_id)
         return dialog.project
+
+    def toggle_selected_active(self) -> None:
+        """Keep a finished project registered, without checking its folders."""
+
+        project = self.selected_project()
+        if project is None:
+            return
+        try:
+            self.store.save_project(replace(project, active=not project.active))
+        except ProjectStoreError as exc:
+            self._show_operation_error(exc)
+        self.statuses.pop(project.project_id, None)
+        self.reload_projects(project.project_id)
 
     def remove_selected(self) -> None:
         """Remove only the registration after confirmation."""
@@ -871,7 +1012,7 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
     def review_old_executables(self) -> None:
         """Look for old executables in every registered project folder."""
 
-        folders = [project.project_dir for project in self.projects.values()]
+        folders = [project.project_dir for project in self._active_projects()]
         if not self._offer_old_executables(folders):
             QMessageBox.information(
                 self,
@@ -919,9 +1060,11 @@ class ProjectsWindow(AppWindowMixin, QMainWindow):
         )
 
 
-def _status_text(status: ProjectStatus | None, language: str) -> str:
+def _status_text(project: ProjectRecord, status: ProjectStatus | None, language: str) -> str:
     """Explain a status for the tooltip."""
 
+    if not project.active:
+        return ui_text("status_inactive", language)
     lines = _issue_lines(status, language)
     if status is not None and status.level == StatusLevel.ATU_NEWER:
         lines.append(ui_text("status_atu_newer_advice", language))
